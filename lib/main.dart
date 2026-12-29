@@ -2046,7 +2046,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.5',
+              '数据与附图仅存本机 · 校园待办 Prism 0.9.5 R2',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,

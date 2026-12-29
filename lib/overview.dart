@@ -608,6 +608,8 @@ class _ExpandableCalendar extends StatefulWidget {
 }
 
 class _ExpandableCalendarState extends State<_ExpandableCalendar> {
+  // The parent tab stores vertical pixels in PageStorage. Never restore those
+  // as week/month indices. The selected date determines each initial page.
   static const int _centerPage = 1000;
   bool _expanded = false;
   PageController? _weekController;
@@ -635,7 +637,10 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
         _centerPage + weekIndexForDay(widget.selectedDay, widget.refDate);
     _currentMonthPage =
         _centerPage + monthIndexForDate(_selectedDate, widget.refDate);
-    _weekController = PageController(initialPage: _currentWeekPage);
+    _weekController = PageController(
+      keepPage: false,
+      initialPage: _currentWeekPage,
+    );
   }
 
   @override
@@ -719,13 +724,19 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
             _centerPage + monthIndexForDate(_selectedDate, widget.refDate);
         _monthProgrammaticTarget = null;
         _monthController?.dispose();
-        _monthController = PageController(initialPage: _currentMonthPage);
+        _monthController = PageController(
+          keepPage: false,
+          initialPage: _currentMonthPage,
+        );
       } else {
         _currentWeekPage =
             _centerPage + weekIndexForDay(widget.selectedDay, widget.refDate);
         _weekProgrammaticTarget = null;
         _weekController?.dispose();
-        _weekController = PageController(initialPage: _currentWeekPage);
+        _weekController = PageController(
+          keepPage: false,
+          initialPage: _currentWeekPage,
+        );
       }
     });
   }

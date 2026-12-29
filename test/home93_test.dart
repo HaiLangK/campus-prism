@@ -649,4 +649,53 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('首页滚动后反复展开收起不应把滚动距离当作日历页码', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 780);
+    addTearDown(() {
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+    });
+    messenger.setMockMethodCallHandler(
+      bridge,
+      (_) async => jsonEncode({'items': [], 'quality': 0}),
+    );
+    await t.pumpWidget(const Preview());
+    await t.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('calendar_expand_btn'));
+    final outer = Scrollable.of(t.element(toggle)).position;
+    for (final mode in ['month', 'week', 'month', 'week']) {
+      outer.jumpTo(40);
+      await t.pumpAndSettle();
+      outer.jumpTo(0);
+      await t.pumpAndSettle();
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      final pager = t.widget<PageView>(
+        find.byKey(ValueKey('${mode}_calendar_pager')),
+      );
+      expect(pager.controller!.page, 1000, reason: mode);
+      expect(find.byKey(const ValueKey('cal_day_0')), findsOneWidget);
+    }
+
+    await t.tap(find.byKey(const ValueKey('week_next_btn')));
+    await t.pumpAndSettle();
+    for (final mode in ['month', 'week']) {
+      outer.jumpTo(25);
+      await t.pumpAndSettle();
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      final pager = t.widget<PageView>(
+        find.byKey(ValueKey('${mode}_calendar_pager')),
+      );
+      final now = DateTime.now();
+      final target = DateTime(now.year, now.month, now.day + 7);
+      expect(
+        pager.controller!.page,
+        mode == 'week' ? 1001 : 1000 + monthIndexForDate(target, now),
+      );
+      expect(find.byKey(const ValueKey('cal_day_7')), findsOneWidget);
+    }
+  });
 }
