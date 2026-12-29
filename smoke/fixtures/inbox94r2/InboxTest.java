@@ -124,8 +124,15 @@ public class InboxTest extends Instrumentation {
                 find.invoke(store,c,steps.getJSONObject(0).getString("id"))==null,"partial add or evidence lost");
             try { apply.invoke(plan,c,add); throw new AssertionError("replayed selections"); }
             catch(InvocationTargetException expected){check(expected.getCause() instanceof IllegalArgumentException,"wrong replay guard");}
-            check(!((JSONObject)parse.invoke(store,"收到，明天交作业")).optBoolean("isChitchat"),"task filtered");
-            result.putString("status","PASS 4 fragments, location, 19:30, topic isolation, 3 deadlines, false splits");
+            for(String msg:new String[]{"收到，明天交作业","@小明明天交作业","记得带计算器","七点半开始"}) check(!((JSONObject)parse.invoke(store,msg)).optBoolean("isChitchat"),"task filtered "+msg);
+            for(String msg:new String[]{"收到！！","谢谢老师～","👌"})
+                check(((JSONObject)parse.invoke(store,msg)).optBoolean("quiet"),"not quiet "+msg);
+            for(String msg:new String[]{"明天班会不取消","请问明天班会取消了吗？","明天班会照常进行"})
+                check(!((JSONObject)parse.invoke(store,msg)).has("proposal"),"false cancellation "+msg);
+            JSONObject cancellation=(JSONObject)parse.invoke(store,"明天班会取消");
+            check("取消".equals(cancellation.getJSONObject("proposal").getString("type")) &&
+                cancellation.optBoolean("reviewOnly"),"missing cancellation review");
+            result.putString("status","PASS 4 fragments, location, 19:30, topic isolation, 3 deadlines, selective add, replay, chitchat and change guards");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable e) {
             result.putString("error", android.util.Log.getStackTraceString(e));

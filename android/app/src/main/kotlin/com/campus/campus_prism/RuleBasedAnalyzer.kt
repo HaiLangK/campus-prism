@@ -309,12 +309,12 @@ object RuleBasedAnalyzer {
         ) return false
         val stripped = normalized
             .replace(QQ_EMOJI_TAG, "")
-            .replace(Regex("""@[\u4e00-\u9fa5A-Za-z0-9_\-]{1,20}"""), "")
+            .replace(Regex("""@[\u4e00-\u9fa5A-Za-z0-9_\-]{1,20}(?=\s)"""), "")
             .replace(NON_CONTENT_CHARS, "")
-        if (stripped.isEmpty()) return true
+        if (stripped.isEmpty()) return !ACTIONABLE_CUES.any { normalized.contains(it, ignoreCase = true) }
         if (normalized in CHITCHAT_EXACT || stripped in CHITCHAT_EXACT) return true
         val hasActionCue = ACTIONABLE_CUES.any { text.contains(it, ignoreCase = true) }
-        val hasRegCue = REGISTRATION_CUES.any { text.contains(it, ignoreCase = true) }
+        val hasRegCue = Regex("""记得带|别忘带|请带|带上|补充说明|听写|组会|晚点名""").containsMatchIn(text) || REGISTRATION_CUES.any { text.contains(it, ignoreCase = true) }
         val hasChangeCue = CHITCHAT_CHANGE_GUARD.containsMatchIn(text)
         val hasTime = absoluteDate.containsMatchIn(text) || relativeDate.containsMatchIn(text) ||
             clock.containsMatchIn(text) || CHITCHAT_CN_CLOCK_GUARD.containsMatchIn(text)
