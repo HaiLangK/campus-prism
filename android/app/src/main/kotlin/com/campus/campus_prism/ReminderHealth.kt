@@ -30,10 +30,22 @@ internal object ReminderHealth {
         return previous >= 0 && ((previous and 2) != 0) != ReminderScheduler.canScheduleExactAlarms(c)
     }
 
-    fun needsRefresh(c: Context) = prefs(c).getInt("mode", -1) != mode(c)
+    fun needsRefresh(c: Context): Boolean {
+        val p = prefs(c)
+        if (p.getInt("mode", -1) != mode(c)) return true
+        val now = System.currentTimeMillis()
+        // Avoid a repair loop when state changes repeatedly after an OS failure.
+        if (now - p.getLong("checkedAt", 0L) in 0L until 60_000L) return false
+        if (p.getInt("failed", 0) > 0) return true
+        return ReminderQueue.next(c)?.let { it <= now - 60_000L } ?: false
+    }
 
-    fun refreshed(c: Context, failures: Int) {
-        prefs(c).edit().putInt("mode", mode(c)).putInt("failed", failures).commit()
+    fun refreshed(c: Context, failures: Int, recovered: Int) {
+        val now = System.currentTimeMillis()
+        val edit = prefs(c).edit().putInt("mode", mode(c)).putInt("failed", failures)
+            .putLong("checkedAt", now)
+        if (recovered > 0) edit.putLong("recoveredAt", now).putInt("recoveredCount", recovered)
+        edit.commit()
         restoreProbe(c)
     }
 
@@ -54,6 +66,9 @@ internal object ReminderHealth {
             .put("reminderChannel", ch?.importance != NotificationManager.IMPORTANCE_NONE)
             .put("reminderSilent", silent)
             .put("alarmFailures", p.getInt("failed", 0))
+            .put("recoveredAt", p.getLong("recoveredAt", 0L))
+            .put("recoveredCount", p.getInt("recoveredCount", 0))
+            .put("xiaomiDevice", Build.MANUFACTURER.equals("xiaomi", ignoreCase = true))
             .put("nextReminder", ReminderQueue.next(c) ?: 0L)
             .put(DUE, p.getLong(DUE, 0))
             .put(RESULT, p.getLong(RESULT, 0))

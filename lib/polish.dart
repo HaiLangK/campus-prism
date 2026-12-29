@@ -3,10 +3,60 @@ part of 'main.dart';
 /// Filled in the same pass as the calendar density map, in display order.
 class TaskDayIndex {
   final _days = <int, List<Task>>{};
+  // Only store interval endpoints. A multi-year event must not allocate
+  // a calendar entry for every day of its lifetime.
+  final _spans = <({Task task, int first, int last})>[];
+  final _starts = <int>[], _ends = <int>[];
+  bool _sorted = true;
+
+  int _through(List<int> days, int day) {
+    int lo = 0, hi = days.length;
+    while (lo < hi) {
+      final mid = (lo + hi) ~/ 2;
+      if (days[mid] <= day) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
+
+  int continuationCount(int day) {
+    if (day < 0 || _spans.isEmpty) return 0;
+    if (!_sorted) {
+      _starts.sort();
+      _ends.sort();
+      _sorted = true;
+    }
+    return _through(_starts, day) - _through(_ends, day - 1);
+  }
+
+  List<Task> continuations(int day, String query) {
+    if (continuationCount(day) == 0) return const [];
+    final normalized = query.trim().toLowerCase();
+    return [
+      for (final span in _spans)
+        if (span.first <= day &&
+            day <= span.last &&
+            (normalized.isEmpty || span.task.matchesNormalized(normalized)))
+          span.task,
+    ];
+  }
+
   final upcoming = <Task>[];
   final overdue = <Task>[];
   void add(Task task, int offset, bool late) {
     (_days[offset] ??= <Task>[]).add(task);
+    if (!late && task.active && !task.done && task.rangeEnd != null) {
+      final last = offset + difference(task.rangeEnd!, task.at);
+      if (last > offset && last >= 0) {
+        _spans.add((task: task, first: offset + 1, last: last));
+        _starts.add(offset + 1);
+        _ends.add(last);
+        _sorted = false;
+      }
+    }
     if (late) {
       overdue.add(task);
     } else if (!task.done && offset >= 0 && offset <= 7) {

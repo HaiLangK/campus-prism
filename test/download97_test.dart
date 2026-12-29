@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('仅允许下载新版、同名、大小合理且带摘要的分享包', () {
     ReleaseInfo release({
-      String tag = 'v0.9.8',
+      String tag = 'v0.9.9',
       String suffix = 'share',
       int size = 42,
       String? digest,
@@ -26,9 +26,9 @@ void main() {
     expect(release().notes, '新增功能');
     expect(
       release().downloadUri.toString(),
-      'https://github.com/HaiLangK/campus-prism/releases/download/v0.9.8/CampusPrism-0.9.8-share.apk',
+      'https://github.com/HaiLangK/campus-prism/releases/download/v0.9.9/CampusPrism-0.9.9-share.apk',
     );
-    expect(release(tag: 'v0.9.7').downloadable, isFalse);
+    expect(release(tag: 'v0.9.8').downloadable, isFalse);
     expect(release(suffix: 'private').downloadable, isFalse);
     expect(release(size: 0).downloadable, isFalse);
     expect(release(size: 268435457).downloadable, isFalse);

@@ -565,7 +565,7 @@ class _AnimatedProgressRing extends StatelessWidget {
 class _ExpandableCalendar extends StatefulWidget {
   final int selectedDay;
   final DateTime refDate;
-  final Map<int, DayDensity> densities;
+  final DayDensity Function(int) densityAt;
   final bool hideCompleted;
   final bool compact;
   final ValueChanged<int> onSelectDay;
@@ -585,7 +585,7 @@ class _ExpandableCalendar extends StatefulWidget {
   const _ExpandableCalendar({
     required this.selectedDay,
     required this.refDate,
-    required this.densities,
+    required this.densityAt,
     required this.hideCompleted,
     required this.compact,
     required this.onSelectDay,
@@ -840,7 +840,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
     );
     final selected = offset == widget.selectedDay;
     final isToday = offset == 0;
-    final density = widget.densities[offset] ?? const DayDensity();
+    final density = widget.densityAt(offset);
     final semanticLabel =
         '${isToday ? "今天，" : ""}${dt.month}月${dt.day}日，周${week[dt.weekday - 1]}，'
         '${density.pending > 0
@@ -928,7 +928,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
     final offset = cell.dayOffset;
     final selected = offset == widget.selectedDay;
     final isToday = offset == 0;
-    final density = widget.densities[offset] ?? const DayDensity();
+    final density = widget.densityAt(offset);
     final semanticLabel =
         '${isToday ? "今天，" : ""}${cell.date.month}月${cell.date.day}日，周${week[cell.date.weekday - 1]}，'
         '${density.pending > 0
@@ -1165,12 +1165,15 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(
-                          _expanded
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
-                          size: 18,
-                          color: widget.blue,
+                        child: AnimatedRotation(
+                          turns: _expanded ? .5 : 0,
+                          duration: motionTime(context, 210),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            Icons.expand_more_rounded,
+                            size: 18,
+                            color: widget.blue,
+                          ),
                         ),
                       ),
                     ),
@@ -1862,12 +1865,12 @@ extension HomeOverview on _Home {
         : todoView == 2
         ? '逾期待处理'
         : '全部待办';
-    final carry = todoView == 0 && day == 0
-        ? _overnight.where((task) => task.matchesQuery(searchQuery)).toList()
+    final carry = todoView == 0
+        ? _byDay.continuations(day, searchQuery)
         : const <Task>[];
     final summaryText = todoView == 0 && day == 0
-        ? _overnight.isNotEmpty
-              ? '跨天进行中 ${_overnight.length} 项 · 今天开始 ${_todayDue + _todayDone} 项'
+        ? carry.isNotEmpty
+              ? '跨天进行中 ${carry.length} 项 · 今天开始 ${_todayDue + _todayDone} 项'
               : todaySummaryLine(
                   todayDue: _todayDue,
                   todayDone: _todayDone,
@@ -1875,7 +1878,7 @@ extension HomeOverview on _Home {
                   overdue: _overdue,
                 )
         : todoView == 0
-        ? '${when(day)} · 待办 $left · 已完成 $doneInView'
+        ? '${when(day)} · 待办 ${left + carry.length} · 已完成 $doneInView'
         : '待办 $left · 已完成 $doneInView';
 
     final nextUpcoming = todoView == 0 && day == 0 && searchQuery.isEmpty
@@ -2017,7 +2020,17 @@ extension HomeOverview on _Home {
         _ExpandableCalendar(
           selectedDay: day,
           refDate: ref,
-          densities: _densities,
+          densityAt: (offset) {
+            final base = _densities[offset] ?? const DayDensity();
+            final extra = _byDay.continuationCount(offset);
+            return extra == 0
+                ? base
+                : DayDensity(
+                    pending: base.pending + extra,
+                    done: base.done,
+                    overdue: base.overdue,
+                  );
+          },
           hideCompleted: hide,
           compact: compact,
           onSelectDay: (next) {
@@ -2066,7 +2079,12 @@ extension HomeOverview on _Home {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                txt('跨天进行中 · ${carry.length} 项', 13, color: blue, weight: 6),
+                txt(
+                  '${day == 0 ? '跨天进行中' : '跨天活动'} · ${carry.length} 项',
+                  13,
+                  color: blue,
+                  weight: 6,
+                ),
                 for (final task in carry.take(3))
                   tap(
                     () => openDetail(task),

@@ -2402,6 +2402,10 @@ extension ActionsPanel on _Home {
     final next = DateTime.fromMillisecondsSinceEpoch(
       diag['nextReminder'] as int? ?? 0,
     );
+    final recoveredAt = DateTime.fromMillisecondsSinceEpoch(
+      diag['recoveredAt'] as int? ?? 0,
+    );
+    final recovered = diag['recoveredCount'] as int? ?? 0;
     final due = diag['probeDue'] as int? ?? 0;
     final result = diag['probeResult'] as int? ?? 0;
     final waiting =
@@ -2495,6 +2499,27 @@ extension ActionsPanel on _Home {
         'openBatterySettings',
       ),
       const SizedBox(height: 18),
+      if (recovered > 0 && recoveredAt.millisecondsSinceEpoch > 0) ...[
+        txt(
+          '最近补发 · ${ymd(recoveredAt)} ${hm(recoveredAt)} · $recovered 条',
+          14,
+          color: blue,
+          weight: 6,
+        ),
+        const SizedBox(height: 6),
+        txt('仅补发过去 15 分钟内已安排且尚未发出的提醒，每项保留最近一次。', 13, color: muted),
+        const SizedBox(height: 12),
+      ],
+      if (diag['xiaomiDevice'] == true) ...[
+        txt('小米 / 澎湃 OS', 15, weight: 6),
+        const SizedBox(height: 6),
+        txt(
+          '若锁屏后提醒延迟，请在系统设置中搜索「后台自启动」并允许校园待办，再到应用信息中检查省电策略。设置后可锁屏测试提醒。',
+          13,
+          color: muted,
+        ),
+        const SizedBox(height: 12),
+      ],
       if (summary.isNotEmpty) ...[
         Wrap(
           spacing: 12,

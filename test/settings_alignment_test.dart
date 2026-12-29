@@ -56,7 +56,7 @@ void main() {
   };
 
   for (final dark in [false, true]) {
-    testWidgets('设置页简约无冗余小字、放大类别字体、加粗分割线、对齐与 0.9.7 版本 (dark=$dark)', (t) async {
+    testWidgets('设置页简约无冗余小字、放大类别字体、加粗分割线、对齐与 0.9.8 版本 (dark=$dark)', (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(390, 900);
       addTearDown(() {
@@ -122,11 +122,11 @@ void main() {
         expect(find.text(text), findsNothing, reason: 'stale subtitle: $text');
       }
 
-      // Visible version is 0.9.7 and shown once (no duplicate version text).
-      expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.7'), findsOneWidget);
-      expect(find.textContaining('0.9.7'), findsOneWidget);
+      // Visible version is 0.9.8 and shown once (no duplicate version text).
+      expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.8'), findsOneWidget);
+      expect(find.textContaining('0.9.8'), findsOneWidget);
       expect(find.textContaining('0.9.1'), findsNothing);
-      expect(find.text('Prism 0.9.7'), findsNothing);
+      expect(find.text('Prism 0.9.8'), findsNothing);
 
       final headerLeft = t.getTopLeft(find.text(groupHeaders.first)).dx;
       for (final heading in groupHeaders) {
@@ -325,7 +325,7 @@ void main() {
       // Important dynamic states and version footer remain intact.
       expect(find.text('通知已关闭'), findsOneWidget);
       expect(find.text('自动 AI：智能辅助 · 今日 4/20 次'), findsOneWidget);
-      expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.7'), findsOneWidget);
+      expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.8'), findsOneWidget);
 
       // Verify all rows remain strictly within 320dp viewport width.
       const rowKeys = [
@@ -491,6 +491,9 @@ void main() {
         'reminderChannel': !blocked,
         'reminderSilent': !blocked,
         'nextReminder': DateTime.now().millisecondsSinceEpoch + 120000,
+        'xiaomiDevice': blocked,
+        'recoveredAt': DateTime.now().millisecondsSinceEpoch,
+        'recoveredCount': blocked ? 2 : 0,
         'probeMode': 'exact',
         'probeDue': DateTime.now().millisecondsSinceEpoch - 3000,
       });
@@ -521,6 +524,14 @@ void main() {
       expect(
         find.textContaining('下次提醒'),
         blocked ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.textContaining('最近补发'),
+        blocked ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.textContaining('后台自启动'),
+        blocked ? findsOneWidget : findsNothing,
       );
       expect(find.textContaining('延迟 63 毫秒'), findsOneWidget);
       expect(find.textContaining('精确测试'), findsOneWidget);

@@ -21,7 +21,7 @@ int compareRelease(String tag) {
       .firstMatch(tag);
   if (match == null) throw const FormatException('无法识别发布版本，请查看发布页');
   for (var i = 0; i < 4; i++) {
-    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 7, 0][i];
+    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 8, 0][i];
     if (diff != 0) return diff;
   }
   return 0;
@@ -326,7 +326,7 @@ extension Release95 on _Home {
     final matched = latest?.matches(preview);
     final edition = localShare ? '分享版' : '自用版';
     return [
-      info95('校园待办 Prism · 0.9.7', '当前为$edition。手动检查和下载通过 GitHub 完成，不上传待办。', [
+      info95('校园待办 Prism · 0.9.8', '当前为$edition。手动检查和下载通过 GitHub 完成，不上传待办。', [
         if (latest != null)
           feedbackBanner(
             compareRelease(latest.tag) > 0
@@ -419,7 +419,7 @@ extension Release95 on _Home {
           '包名与签名已匹配 · ${((preview['size'] as int) / 1048576).toStringAsFixed(1)} MiB',
           [
             txt(
-              '0.9.7 · $edition → ${preview['version']} · ${preview['shareable'] == true ? "分享版" : "自用版"}',
+              '0.9.8 · $edition → ${preview['version']} · ${preview['shareable'] == true ? "分享版" : "自用版"}',
               15,
               weight: 6,
             ),

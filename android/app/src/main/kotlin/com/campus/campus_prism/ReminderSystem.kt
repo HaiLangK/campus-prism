@@ -116,7 +116,7 @@ internal object ReminderScheduler {
             ReminderPlanner.resolveEffectiveLeads(readTaskRemindMinutes(item), readTaskRemindLeads(item), config).isNotEmpty()
 
     @JvmOverloads
-    fun syncAll(context: Context, restoreOnly: Boolean = false) {
+    fun syncAll(context: Context, restoreOnly: Boolean = false): List<JSONObject> {
         val app = context.applicationContext
         ensureChannel(app)
         val config = currentConfig(app)
@@ -130,6 +130,7 @@ internal object ReminderScheduler {
         val update = ReminderQueue.Update(app, replaceAll = true)
         val inactive = mutableSetOf<String>()
         var postFailures = 0
+        var recovered = 0
         for (item in items) {
             val id = item.optString("id")
             if (id.isBlank()) continue
@@ -150,7 +151,10 @@ internal object ReminderScheduler {
             val missed = candidates.lastOrNull { it.triggerAtMillis <= now && it.triggerAtMillis in previous }
             var keep = missed?.triggerAtMillis
             if (missed != null && deliverable) {
-                if (post(app, item, missed)) keep = null else postFailures++
+                if (post(app, item, missed)) {
+                    keep = null
+                    recovered++
+                } else postFailures++
             }
             update.put(id, candidates.filter { it.triggerAtMillis > now }, keep)
         }
@@ -158,9 +162,10 @@ internal object ReminderScheduler {
         if (inactive.isNotEmpty()) dismissNotifications(app, inactive)
         val failures = ReminderQueue.reconcile(app, force = true)
         if (migrate) prefs.edit().putBoolean("alarmIdentity93", true).putBoolean("queue94", true).commit()
-        ReminderHealth.refreshed(app, failures + postFailures)
+        ReminderHealth.refreshed(app, failures + postFailures, recovered)
         ReminderActions.restore(app)
         ReminderQueue.updateBackup(app)
+        return items
     }
 
     fun syncTask(context: Context, item: JSONObject) = syncChanged(context, listOf(item))

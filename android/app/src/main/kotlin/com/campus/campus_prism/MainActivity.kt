@@ -478,7 +478,7 @@ internal object Store {
             .put("exactAlarmAllowed", ReminderScheduler.canScheduleExactAlarms(c))
     }
 
-    fun stateJson(c: Context, full: Boolean = true): JSONObject {
+    fun stateJson(c: Context, full: Boolean = true, snapshot: List<JSONObject>? = null): JSONObject {
         val prefs = prefs(c)
         val themeMode = prefs.getString("themeMode", null)
             ?: if (prefs.getBoolean("dark", false)) "dark" else "system"
@@ -519,7 +519,7 @@ internal object Store {
             .put("diagnostics", buildDiagnosticsJson(c))
         if (full) {
             state.put("trash", TrashStore.list(c))
-            val items = loadAllItems(c)
+            val items = snapshot ?: loadAllItems(c)
             val legacy = items.filter { it.optBoolean("inbox") && !it.has("category") && it.optString("raw").isNotBlank() }
             if(legacy.isNotEmpty()) {
                 val database=db(c)
@@ -1178,12 +1178,13 @@ class MainActivity : FlutterActivity() {
                         "parse" -> Store.parse(arg).toString()
                         "state" -> {
                             Store.flushPendingQueue(c, forceAll = !restored && !Store.connected)
-                            if (!restored || ReminderHealth.needsRefresh(c)) {
+                            // The serial worker owns both reads. Reuse the task snapshot
+                            // for the initial frame without caching it across mutations.
+                            val items = if (!restored || ReminderHealth.needsRefresh(c)) {
                                 if (!restored) AutoExtract.resume(c)
-                                ReminderScheduler.syncAll(c, restoreOnly = true)
-                                restored = true
-                            }
-                            Store.state(c)
+                                ReminderScheduler.syncAll(c, restoreOnly = true).also { restored = true }
+                            } else null
+                            Store.stateJson(c, snapshot = items).toString()
                         }
                         "applyWall" -> {
                             val j=JSONObject(arg)
