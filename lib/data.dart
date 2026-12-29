@@ -119,7 +119,19 @@ class Task {
   int? get remindMinutes =>
       data['remindMinutes'] is int ? data['remindMinutes'] as int : null;
   bool get timed => data['timed'] == true;
-  String get time => timed ? hm(at) : (data['period'] ?? '全天');
+  DateTime? get rangeEnd =>
+      timed &&
+          timeKind != 'deadline' &&
+          endAt > at.millisecondsSinceEpoch &&
+          endAt < 253402214400000
+      ? DateTime.fromMillisecondsSinceEpoch(endAt)
+      : null;
+  String get time {
+    final end = rangeEnd;
+    if (end == null) return timed ? hm(at) : (data['period'] ?? '全天');
+    return '${hm(at)}–${ymd(end) == ymd(at) ? '' : '${ymd(end)} '}${hm(end)}';
+  }
+
   String get place =>
       ((data['place'] ?? '') as String).isEmpty ? '未指定地点' : data['place'];
   String get group => data['group'] ?? '手动添加';
@@ -127,9 +139,8 @@ class Task {
   bool get done => data['done'] == true;
   bool get active => data['active'] == true;
   bool get inbox => data['inbox'] == true;
-  int get deletedAt => data['deletedAt'] is num
-      ? (data['deletedAt'] as num).toInt()
-      : 0;
+  int get deletedAt =>
+      data['deletedAt'] is num ? (data['deletedAt'] as num).toInt() : 0;
   List<String> get images {
     final list = data['images'];
     if (list is! List) return const [];
@@ -141,7 +152,7 @@ class Task {
 
   bool isOverdueAt(DateTime now) {
     if (!active || done) return false;
-    return timed ? at.isBefore(now) : difference(at, now) < 0;
+    return timed ? (rangeEnd ?? at).isBefore(now) : difference(at, now) < 0;
   }
 
   bool isUpcomingAt(DateTime now, {int withinDays = 7}) {

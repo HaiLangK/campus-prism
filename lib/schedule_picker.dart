@@ -201,7 +201,7 @@ extension ScheduleEditor on _Home {
     dateController: fields['date']!,
     timeController: fields['time']!,
     referenceNow: now,
-    onChanged: () => refresh(() {}),
+    onChanged: () => refresh(suggestEnd),
   );
 }
 
@@ -317,6 +317,7 @@ class _SchedulePickerSectionState extends State<SchedulePickerSection> {
             child: TextField(
               key: ValueKey(fieldKey),
               controller: controller,
+              onChanged: (_) => widget.onChanged?.call(),
               autocorrect: false,
               keyboardType: TextInputType.number,
               inputFormatters: [

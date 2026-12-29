@@ -33,6 +33,7 @@ part 'schedule_picker.dart';
 part 'task_options.dart';
 part 'schedule_tools.dart';
 part 'trash_backup.dart';
+part 'release95.dart';
 
 void main() => runApp(const Preview());
 
@@ -247,9 +248,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Data get diag => config['diagnostics'] is Map
       ? Map<String, dynamic>.from(config['diagnostics'] as Map)
       : const {};
+  bool rangeMode = false, endEdited = false, guideShown = false;
   final fields = {
     for (final key in [
       'name',
+      'endDate',
+      'endTime',
       'date',
       'time',
       'place',
@@ -474,6 +478,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     } else if (widgetAction.isNotEmpty && mounted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) handleWidgetAction(widgetAction);
+      });
+    } else if (!guideShown &&
+        data['showGuide'] == true &&
+        !Navigator.of(context).canPop()) {
+      guideShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !Navigator.of(context).canPop()) {
+          pushSecondary('guide');
+          unawaited(native('guideSeen').catchError((_) => <String, dynamic>{}));
+        }
       });
     }
   }
@@ -756,6 +770,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     if (!internal && busy) return;
     final atMs = j['at'] is int ? j['at'] as int : now.millisecondsSinceEpoch;
     final at = DateTime.fromMillisecondsSinceEpoch(atMs);
+    final end = Task(j).rangeEnd;
+    rangeMode = end != null;
+    endEdited = rangeMode;
     draft = {
       ...j,
       if (j['subtasks'] is List)
@@ -771,6 +788,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       j.containsKey('id') ? 'edit' : 'new',
       {
         ...j,
+        if (end != null) ...{'endDate': ymd(end), 'endTime': hm(end)},
         'date': j['date'] ?? ymd(at),
         'time': j['time'] ?? (j['timed'] == true ? hm(at) : ''),
         'registration': j['registration'] ?? '',
@@ -824,6 +842,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       throw const FormatException('请至少选择一个重复日');
     }
     updateSchedule(j, draft, d, clock.isNotEmpty);
+    j.remove('endAt');
+    if (rangeMode) {
+      j['endAt'] = checkedRangeEnd(
+        d,
+        clock,
+        value('endDate'),
+        value('endTime'),
+      );
+      j['timeKind'] = 'event';
+      j['eventAt'] = nextAt;
+      j.remove('period');
+    }
     if (opened != null && opened!.data['id'] == j['id']) {
       j['images'] = opened!.images;
       if ((j['raw'] ?? '').toString().isEmpty) j['raw'] = opened!.raw;
@@ -2016,7 +2046,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.4 R3',
+              '数据与附图仅存本机 · 校园待办 Prism 0.9.5',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,

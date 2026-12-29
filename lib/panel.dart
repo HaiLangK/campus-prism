@@ -994,6 +994,8 @@ extension ActionsPanel on _Home {
             'group': 'QQ 群监听',
             'ai': 'AI 提炼设置',
             'import': '备份与恢复',
+            'guide': '快速上手',
+            'release': '更新与分享',
             'trash': '回收站',
             'diag': '监听状态与故障排查',
             'reminders': '提醒自检',
@@ -1139,6 +1141,8 @@ extension ActionsPanel on _Home {
   );
 
   List<Widget> _secondaryBody(BuildContext ctx, String modal, Task? t) {
+    if (modal == 'guide') return guideBody();
+    if (modal == 'release') return releaseBody();
     if (modal == 'theme') {
       return buildThemeSecondaryBody(ctx);
     }
@@ -1164,7 +1168,7 @@ extension ActionsPanel on _Home {
                   if (t.timeKind == 'deadline')
                     badge('截止时间', amber)
                   else if (t.timeKind == 'event')
-                    badge('活动开始', blue),
+                    badge(t.rangeEnd == null ? '活动开始' : '起止时间', blue),
                   if (t.isOverdueAt(now)) badge('已逾期', coral),
                   if (t.needsConfirm && t.pendingReview) badge('待确认', amber),
                   ..._autoAiDetailBadges(t),
@@ -1369,6 +1373,16 @@ extension ActionsPanel on _Home {
               const SizedBox(height: 8),
               Row(
                 children: [
+                  if (t.active) ...[
+                    Expanded(
+                      child: action(
+                        '分享',
+                        () => shareText(publicTaskText(t)),
+                        enabled: !busy,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   if (t.raw.isNotEmpty &&
                       t.data['linked'] != true &&
                       t.data['resolved'] == null) ...[
@@ -1404,23 +1418,8 @@ extension ActionsPanel on _Home {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               field('name', '标题', hint: '例如：提交实践方案'),
-              scheduleEditor(),
+              ...timeControls(),
               reminderTimeHint(),
-              const SizedBox(height: 12),
-              txt('时间性质', 13, color: muted, weight: 6),
-              const SizedBox(height: 6),
-              SegmentedControl<String>(
-                segments: const [
-                  ('event', '活动开始'),
-                  ('deadline', '截止时间'),
-                  ('unknown', '未定'),
-                ],
-                value:
-                    ['event', 'deadline', 'unknown'].contains(draft['timeKind'])
-                    ? draft['timeKind'] as String
-                    : 'event',
-                onChanged: (v) => refresh(() => draft['timeKind'] = v),
-              ),
               const SizedBox(height: 12),
               field('place', '地点', hint: '可选'),
               field('registration', '报名 / 参与要求', hint: '如问卷链接、携带材料等'),
@@ -2660,6 +2659,17 @@ extension ActionsPanel on _Home {
             rowKey: const ValueKey('settings_import_row'),
             label: '备份与恢复',
             onTap: openImport,
+          ),
+          _settingsNavRow(
+            rowKey: const ValueKey('guide95'),
+            label: '快速上手',
+            onTap: () => pushSecondary('guide'),
+          ),
+          _settingsNavRow(
+            rowKey: const ValueKey('release95'),
+            label: '更新与分享',
+            value: '查看',
+            onTap: () => pushSecondary('release'),
           ),
         ],
       ),

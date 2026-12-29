@@ -15,7 +15,6 @@ data class CalendarEventSpec(
 
 object CalendarIntentSpec {
     const val DEFAULT_DURATION_MS = 60 * 60 * 1000L
-    const val MAX_DURATION_MS = 24 * 60 * 60 * 1000L
 
     fun fromItem(
         name: String,
@@ -57,7 +56,7 @@ object CalendarIntentSpec {
             )
         }
 
-        val end = if (endAtMillis > atMillis && endAtMillis - atMillis <= MAX_DURATION_MS) {
+        val end = if (endAtMillis > atMillis && endAtMillis < 253402214400000L) {
             endAtMillis
         } else {
             atMillis + DEFAULT_DURATION_MS

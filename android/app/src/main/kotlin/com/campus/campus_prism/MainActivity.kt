@@ -500,6 +500,7 @@ internal object Store {
             .put("wallX",prefs.getFloat("wallX",.5f).toDouble())
             .put("wallY",prefs.getFloat("wallY",.5f).toDouble())
             .put("wallZoom",prefs.getFloat("wallZoom",1f).toDouble())
+            .put("canShareApk", PackageExchange.shareable(c))
             .put("preset",Personal.available(c))
             .put("shared",Personal.shared(c))
             .put("autoAi", AutoExtract.state(c))
@@ -530,6 +531,8 @@ internal object Store {
                 } finally { database.endTransaction() }
             }
             state.put("items", JSONArray(items))
+            state.put("showGuide", items.isEmpty() && !prefs.getBoolean("guideSeen95",false) &&
+                c.packageManager.getPackageInfo(c.packageName,0).let { it.firstInstallTime == it.lastUpdateTime })
         }
         WidgetSettings.read(prefs,state)
         if (full) pendingWidgetAction.getAndSet(null)?.let { state.put("widgetAction",it) }
@@ -989,11 +992,13 @@ class MainActivity : FlutterActivity() {
         return false
     }
 
+    private val exchange = PackageExchange(this)
     override fun configureFlutterEngine(engine: FlutterEngine) {
         val bridge = MethodChannel(engine.dartExecutor.binaryMessenger, "campus/data")
         channel = bridge
         Store.screen = bridge
         bridge.setMethodCallHandler { call, reply ->
+            if (exchange.handle(call.method,call.arguments as? String,reply)) return@setMethodCallHandler
             if (call.method == "pinWidget") {
                 val requested = runCatching { PrismWidgets.pin(this,call.arguments as? String ?: "") }.getOrDefault(false)
                 reply.success(JSONObject().put("requested",requested).toString())
@@ -1158,6 +1163,7 @@ class MainActivity : FlutterActivity() {
                 try {
                     val arg = call.arguments as? String? ?: ""
                     val result = when (call.method) {
+                        "guideSeen" -> { Store.prefs(c).edit().putBoolean("guideSeen95",true).apply(); "{}" }
                         "testReminder" -> {
                             ReminderHealth.test(c)
                             Store.stateJson(c,false).toString()
@@ -1315,6 +1321,10 @@ class MainActivity : FlutterActivity() {
 
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if(requestCode==PackageExchange.PICK) {
+            exchange.picked(if(resultCode==Activity.RESULT_OK) data?.data else null)
+            return
+        }
         if(requestCode==3040 || requestCode==3041) {
             val reply=wallReply ?: return
             wallReply=null
