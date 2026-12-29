@@ -62,3 +62,7 @@ shared.bin
 .env*
 key.properties
 /acceptance/
+
+/smoke/dex/
+*.idsig
+/smoke/classes/

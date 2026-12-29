@@ -4,6 +4,7 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^emulator-[0-9]+$')][string]$Serial,
     [string[]]$Stage = @(),
+    [ValidateSet('health94','audit92','thread92','forward92','change92','inbox94r2','plans90','auto90')][string]$Fixture = 'health94',
     [switch]$SkipBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -19,15 +20,15 @@ if ((Invoke-PrismTestAdb shell getprop ro.kernel.qemu).Trim() -ne '1' -or
     (Invoke-PrismTestAdb shell settings get global airplane_mode_on).Trim() -ne '1') {
     throw 'Select an offline emulator with airplane mode enabled.'
 }
-$build = Join-Path $PSScriptRoot '../build/smoke94'
+$build = Join-Path $PSScriptRoot "../build/smoke94/$Fixture"
 if (!$SkipBuild) {
     New-Item -ItemType Directory -Force -Path $build | Out-Null
     Push-Location $build
     try {
         New-Item -ItemType Directory -Force -Path classes,dex | Out-Null
-        & javac -encoding UTF-8 --release 8 -classpath $android -d classes "$PSScriptRoot/fixtures/health94/InboxTest.java"
+        & javac -encoding UTF-8 --release 8 -classpath $android -d classes "$PSScriptRoot/fixtures/$Fixture/InboxTest.java"
         if ($LASTEXITCODE) { throw 'javac failed' }
-        & "$tools/d8.bat" --lib $android --min-api 26 --output dex classes/com/campus/previewtest/InboxTest.class
+        & "$tools/d8.bat" --lib $android --min-api 26 --output dex @(Get-ChildItem classes/com/campus/previewtest/InboxTest*.class -File | ForEach-Object FullName)
         if ($LASTEXITCODE) { throw 'd8 failed' }
         & "$tools/aapt.exe" package -f -M "$PSScriptRoot/AndroidManifest.xml" -I $android -F instrument.apk
         if ($LASTEXITCODE) { throw 'aapt failed' }

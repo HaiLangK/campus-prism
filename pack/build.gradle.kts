@@ -7,8 +7,8 @@ android {
  defaultConfig {
    minSdk=26
    targetSdk=35
-   versionCode=18
-   versionName="0.9.4"
+   versionCode=19
+   versionName="0.9.4-R2"
    manifestPlaceholders["applicationName"]="android.app.Application"
  }
  sourceSets["main"].apply {
@@ -28,4 +28,9 @@ android {
 dependencies {
  implementation(files("stage/engine.jar"))
  implementation(fileTree("stage/deps") { include("*.jar","*.aar") })
+}
+
+// Only generated Flutter outputs. Preserve offline dependencies in stage/deps.
+tasks.named<Delete>("clean") {
+    delete("stage/assets", "stage/lib", "stage/engine.jar", "stage/full.so", "../out")
 }
