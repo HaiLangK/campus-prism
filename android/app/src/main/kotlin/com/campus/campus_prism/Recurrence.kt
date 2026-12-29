@@ -54,6 +54,7 @@ internal object Recurrence {
         if (wasDone) {
             val childId = item.optString("nextOccurrence")
             if (childId.isNotEmpty()) {
+                require(childId !in TrashStore.ids(c)) { "下一期已在回收站，请先恢复或彻底删除该期" }
                 Store.findItem(c, childId)?.let { child ->
                     require(child.optString("spawnedBy") == id && !child.optBoolean("done") &&
                         !child.has("changes")) { "下一期已经修改或完成，无法安全撤销" }

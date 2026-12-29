@@ -507,6 +507,7 @@ internal object Store {
             .put("remindAllDayMinute", prefs.getInt("remindAllDayMinute", 30))
             .put("diagnostics", buildDiagnosticsJson(c))
         if (full) {
+            state.put("trash", TrashStore.list(c))
             val items = loadAllItems(c)
             val legacy = items.filter { it.optBoolean("inbox") && !it.has("category") && it.optString("raw").isNotBlank() }
             if(legacy.isNotEmpty()) {
@@ -534,20 +535,25 @@ internal object Store {
 
     fun state(c: Context): String = stateJson(c).toString()
 
+    private fun legacyTargets(c: Context): List<JSONObject> =
+        loadAllItems(c) + TrashStore.ids(c).map { JSONObject().put("id", it) }
+
     fun previewLegacyImport(c: Context, rawJson: String): JSONObject {
-        val plan = LegacyStorageBridge.planImport(rawJson, loadAllItems(c))
+        if (PrismBackup.matches(rawJson)) return PrismBackup.preview(c, rawJson)
+        val plan = LegacyStorageBridge.planImport(rawJson, legacyTargets(c))
         return plan.toPreviewJson()
     }
 
     fun commitLegacyImport(c: Context, rawJson: String): String {
-        val plan = LegacyStorageBridge.planImport(rawJson, loadAllItems(c))
+        if (PrismBackup.matches(rawJson)) return PrismBackup.commit(c, rawJson)
+        val plan = LegacyStorageBridge.planImport(rawJson, legacyTargets(c))
         val database = db(c)
         database.beginTransaction()
         try {
             for (record in plan.records) {
                 val obj = LegacyStorageBridge.recordToJson(record)
                 database.execSQL(
-                    "INSERT OR REPLACE INTO items VALUES(?,?)",
+                    "INSERT INTO items VALUES(?,?)",
                     arrayOf(obj.getString("id"), obj.toString())
                 )
             }
@@ -935,6 +941,7 @@ internal object Store {
 
 class MainActivity : FlutterActivity() {
     companion object {
+        private const val REQ_EXPORT_FILE = 3033
         private const val REQ_IMPORT_FILE = 3031
         private const val REQ_POST_NOTIF = 3032
     }
@@ -942,6 +949,7 @@ class MainActivity : FlutterActivity() {
     private var restored = false
     private var channel: MethodChannel? = null
     private var wallReply: MethodChannel.Result? = null
+    private var pendingExportReply: MethodChannel.Result? = null
     private var pendingImportReply: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1087,8 +1095,26 @@ class MainActivity : FlutterActivity() {
                 }
                 return@setMethodCallHandler
             }
+            if (call.method == "exportBackup") {
+                if (pendingExportReply != null || pendingImportReply != null) {
+                    reply.error("export", "请先完成当前文件操作", null)
+                    return@setMethodCallHandler
+                }
+                pendingExportReply = reply
+                try {
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json")
+                        .putExtra(Intent.EXTRA_TITLE, "CampusPrism-" + java.time.LocalDate.now() + ".json")
+                    startActivityForResult(intent, REQ_EXPORT_FILE)
+                } catch (_: Exception) {
+                    pendingExportReply = null
+                    reply.error("export", "无法打开系统文件选择器", null)
+                }
+                return@setMethodCallHandler
+            }
             if (call.method == "pickImportFile") {
-                if (pendingImportReply != null) {
+                if (pendingImportReply != null || pendingExportReply != null) {
                     reply.error("import", "已有文件选择窗口打开，请先完成操作", null)
                     return@setMethodCallHandler
                 }
@@ -1179,10 +1205,12 @@ class MainActivity : FlutterActivity() {
                             else Store.stateJson(c, false).put("changedItem",item).toString()
                         }
                         "delete" -> {
-                            val child=Store.findItem(c,arg)?.has("parent")==true
                             Store.delete(c, arg)
-                            Store.stateJson(c, child).put("removedId",arg).toString()
+                            Store.state(c)
                         }
+                        "trashRestore" -> { TrashStore.restore(c,arg); Store.state(c) }
+                        "trashPurge" -> { TrashStore.purge(c,arg); Store.state(c) }
+                        "trashClear" -> { TrashStore.clear(c); Store.state(c) }
                         "flushQueue" -> {
                             val flushed = Store.flushPendingQueue(c, forceAll = true)
                             Store.stateJson(c).put("flushed", flushed).toString()
@@ -1302,6 +1330,34 @@ class MainActivity : FlutterActivity() {
             }
             return
         }
+        if (requestCode == REQ_EXPORT_FILE) {
+            val reply = pendingExportReply ?: return
+            pendingExportReply = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                reply.success(JSONObject().put("ok",false).toString())
+                return
+            }
+            val c = applicationContext
+            Store.worker.execute {
+                try {
+                    require(uri.scheme == "content") { "请选择系统文件位置" }
+                    val text = PrismBackup.exportJson(c)
+                    val count = JSONObject(text).getJSONArray("items").length()
+                    val bytes = text.toByteArray(Charsets.UTF_8)
+                    require(bytes.size <= 16 * 1024 * 1024) { "备份超过 16 MB，无法导出" }
+                    val stream = c.contentResolver.openOutputStream(uri, "wt")
+                        ?: throw java.io.IOException()
+                    stream.use { it.write(bytes); it.flush() }
+                    val result = JSONObject().put("ok",true).put("count",count).toString()
+                    Store.main.post { reply.success(result) }
+                } catch (e: Exception) {
+                    val msg = if (e is IllegalArgumentException) e.message else "保存失败，请检查存储空间，勿使用未完成的文件"
+                    Store.main.post { reply.error("export",msg,null) }
+                }
+            }
+            return
+        }
         if (requestCode == REQ_IMPORT_FILE) {
             val reply = pendingImportReply
             pendingImportReply = null
@@ -1337,6 +1393,7 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(engine: FlutterEngine) {
         pendingImportReply = null
+        pendingExportReply = null
         if (Store.screen === channel) Store.screen = null
         channel?.setMethodCallHandler(null)
         super.cleanUpFlutterEngine(engine)

@@ -4,7 +4,7 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^emulator-[0-9]+$')][string]$Serial,
     [string[]]$Stage = @(),
-    [ValidateSet('health94','audit92','thread92','forward92','change92','inbox94r2','plans90','auto90')][string]$Fixture = 'health94',
+    [ValidateSet('health94','safety94','audit92','thread92','forward92','change92','inbox94r2','plans90','auto90')][string]$Fixture = 'health94',
     [switch]$SkipBuild
 )
 $ErrorActionPreference = 'Stop'

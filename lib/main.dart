@@ -385,6 +385,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       }
     }
     refresh(() {
+      if (!data.containsKey('trash') && config.containsKey('trash')) {
+        data['trash'] = config['trash'];
+      }
       config = data;
       // Any intervening mutation invalidates a pending short-lived undo snapshot.
       if (!identical(tasks, nextTasks) && undoPrevious != null) {
@@ -1941,7 +1944,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.4 R2',
+              '数据与附图仅存本机 · 校园待办 Prism 0.9.4 R3',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,
