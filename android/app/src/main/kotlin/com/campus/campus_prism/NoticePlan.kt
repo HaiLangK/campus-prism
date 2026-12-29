@@ -1,6 +1,7 @@
 package com.campus.campus_prism
 
 import android.content.Context
+import com.campus.noticetodo.analyzer.NoticeAnalyzerResult
 import com.campus.noticetodo.analyzer.RuleBasedAnalyzer
 import com.campus.noticetodo.service.NoticeAttachmentFilter
 import com.campus.noticetodo.service.TopicMatcher
@@ -47,8 +48,33 @@ internal object NoticePlan {
     private val earlyArrivalAfter = Regex("""^\s*(?:半个?小时|(?:[一二两三四五六七八九十]|\d{1,2})\s*(?:个?小时|分钟|分|天|日))\s*(?:到场|到达|入场|进场|签到|候场|就座|到校|出发|集合|准备|联系|告知|说明|申请|请假|交|提交|完成|报到|到教室|到会场|到报告厅|来|去|占位|登录|进入|上线)""")
 
     private val result = Regex("""(?:结果|名单|成绩)(?:已出|出炉|公示|公布|已发布|已公布)|结果公告|获奖公示|立项公示""")
-    private val action = Regex("""报名|提交|参加|填写|上传|缴费|报送|签到|上交|交回|完成|举行|考试|答辩|集合|申报|面试|开会|讲座|开幕|汇报|领取|截止""")
-    private val dated = Regex("""\d{4}[年./-]\d{1,2}[月./-]\d{1,2}|\d+月\d+|[0-9]+[./-]\d+|今天|今日|今晚|明天|明日|明早|明晚|后天|大后天|(?:本|下)?(?:周|星期|礼拜)[一二三四五六日天]""")
+    private val action = Regex(
+        """报名|提交|参加|填写|填报|上传|缴费|报送|上报|签到|上交|交回|交齐|完成|举行|举办|召开|考试|答辩|集合|申报|申请|面试|开会|班会|讲座|开幕|汇报|领取|截止|""" +
+            """听写|测验|小测|测试|抽查|检查|验收|评审|评选|宣讲|排练|彩排|演出|比赛|竞赛|体测|体检|选课|补课|调课|上课|实验|实训|实习|值班|复习|预习|背诵|打卡|接龙|发至|发送|核对|确认|打印|审核|复试|笔试|机试|口试|模考|联考|统考|期中|期末|""" +
+            """作业|报告|论文|材料|表格|问卷|总结|心得|反思|计划书|申请书|申报书|设计|课件|代码|笔记|读后感|观后感|毕设|PPT|ppt|""" +
+            """(?<=前|晚|午|点|半|分|日|号|一|二|三|四|五|六|天)交"""
+    )
+    private const val DATED_CORE = """\d{4}[年./-]\d{1,2}[月./-]\d{1,2}|\d+月\d+|[0-9]+[./-]\d+|今天|今日|今晚|明天|明日|明早|明晚|后天|大后天|(?:本|下|这)?(?:周|星期|礼拜)[一二三四五六日天]"""
+    private val dated = Regex(DATED_CORE)
+    private val periodToken = Regex("""明晚|今晚|明早|凌晨|早上|上午|中午|下午|晚上|晚间|傍晚""")
+    private val rangeEndLocal = Regex("""^\s*[-—–~～至到]\s*(\d{1,2})(?:[:：](\d{2})|点(半|\d{1,2}分?)?)(?!\d)""")
+    private val rescheduleComparison = Regex("""(?:原定|原计划|原本).{0,35}(?:现定于|现安排|现改为|现调整|现变更为|改到|改为|调至|调到|延至|延期|推迟|提前)""")
+    private val listLeadMarker = Regex("""^(?:[（(]\d{1,2}[)）]|[①②③④⑤⑥⑦⑧⑨⑩]|\d{1,2}[.、)）]|[-•·])\s*""")
+    private val headerLeadPrefix = Regex("""^[^，,。；;\n]{1,12}(?:通知|提醒|安排|事项|如下|清单|任务|汇总|一览)[：:]\s*""")
+    private val clauseSplitter = Regex(
+        """[，,。；;！!\n]|(?:以及|并于|并在|并且|另外|同时|还有|、)(?=\s*(?:(?:[（(]\d{1,2}[)）]|[①②③④⑤⑥⑦⑧⑨⑩]|\d{1,2}[.、)）])\s*)?(?:$DATED_CORE))|(?<=\s)(?=(?:[（(]\d{1,2}[)）]|[①②③④⑤⑥⑦⑧⑨⑩]|\d{1,2}[、)）]|\d{1,2}\.(?!\d))\s*)"""
+    )
+    private val stepLeadingPrefix = Regex(
+        """^(?:(?:请(?:各位|同学们|大家)?|各位(?:同学)?|同学们?|大家)\s*)?""" +
+            """(?:\d{4}[年./-]\d{1,2}[月./-]\d{1,2}[日号]?|\d{1,2}月\d{1,2}[日号]?|\d{1,2}[/-]\d{1,2}|今天|今日|今晚|明天|明日|明早|明晚|后天|大后天|(?:本|下|这)?(?:周|星期|礼拜)[一二三四五六日天])""" +
+            """(?:\s*(?:凌晨|早上|上午|中午|下午|晚上|晚间|傍晚))?""" +
+            """(?:\s*(?:十二|十一|十|[一二两三四五六七八九]|\d{1,2})(?:[:：]\d{1,2}|点(?:半|一刻|三刻|整|(?:[二三四五]十[一二三四五六七八九]?|十[一二三四五六七八九]?|零[一二三四五六七八九]|\d{1,2})分?|[一二三四五六七八九]分)?))?""" +
+            """(?:\s*(?:之前|前|左右|以内|起))?""" +
+            """[\s：:，,、]*"""
+    )
+    private val fallbackLocationPattern = Regex(
+        """(?:活动地点|会议地点|讲座地点|考试地点|集合地点|地点|教室|场地|地址)[：:\s]*(?:在|于|为|是)?[：:\s]*([\u4e00-\u9fa5A-Za-z0-9_\-（）()·]{2,28})"""
+    )
     private val clockOnly = Regex("""(?:凌晨|早上|上午|中午|下午|晚上|晚间|傍晚)?\s*(?:十二|十一|十|[一二两三四五六七八九]|\d{1,2})(?:[:：]\d{2}|点(?:半|一刻|三刻|整|(?:[二三四五]十[一二三四五六七八九]?|十[一二三四五六七八九]?|零[一二三四五六七八九]|\d{1,2})分?|[一二三四五六七八九]分)?)""")
     private val clockSpec = Regex("""(?<!\d)(凌晨|早上|上午|中午|下午|晚上|晚间|傍晚)?\s*(\d{1,2})(?:[:：](\d{2})|点(半|\d{1,2}分?)?)(?!\d)""")
     private val shiftExpr = Regex("""^\s*(半个?小时|(?:[一二两三四五六七八九十]|\d{1,2})\s*(?:个?小时|分钟|分|天|日))""")
@@ -123,6 +149,197 @@ internal object NoticePlan {
             }
             "$hour$suffix"
         }
+
+    private fun canonicalPeriod(token: String): String = when (token) {
+        "明晚", "今晚", "傍晚" -> "晚上"
+        "明早" -> "早上"
+        else -> token
+    }
+
+    private fun normalizeTimeInput(text: String): String {
+        val step1 = normalizeChineseClock(text)
+        val clockHits = clockSpec.findAll(step1).toList()
+        if (clockHits.isEmpty()) return step1
+        val dateHits = dated.findAll(step1).toList()
+        val sb = StringBuilder(step1.length + 16)
+        var cursor = 0
+        for (i in clockHits.indices) {
+            val m = clockHits[i]
+            val explicitPeriod = m.groupValues[1]
+            val rawHourStr = m.groupValues[2]
+            val hour = rawHourStr.toIntOrNull()
+            var replacement = m.value
+            if (explicitPeriod == "傍晚") {
+                replacement = m.value.replaceFirst("傍晚", "晚上")
+            } else if (explicitPeriod.isEmpty() && hour != null && hour in 1..12) {
+                val explicit24h = rawHourStr.length == 2 && rawHourStr.startsWith("0")
+                val beforeRange = step1.substring((m.range.first - 3).coerceAtLeast(0), m.range.first)
+                val isRangeEnd = beforeRange.any { it in "-—–~～至到" }
+                if (!explicit24h && !isRangeEnd) {
+                    val prevClockEnd = if (i > 0) clockHits[i - 1].range.last + 1 else 0
+                    val prevDateStart = dateHits.lastOrNull { it.range.last < m.range.first }?.range?.first
+                    val winStart = maxOf(
+                        prevClockEnd,
+                        prevDateStart ?: (m.range.first - 40).coerceAtLeast(0),
+                        (m.range.first - 60).coerceAtLeast(0)
+                    )
+                    val window = step1.substring(winStart, m.range.first)
+                    val inferred = periodToken.findAll(window).lastOrNull()?.value?.let(::canonicalPeriod)
+                    if (inferred != null && (hour in 1..11 || (hour == 12 && inferred == "凌晨"))) {
+                        val leadWs = m.value.takeWhile { it.isWhitespace() }
+                        val rest = m.value.drop(leadWs.length)
+                        replacement = "$leadWs$inferred$rest"
+                    }
+                }
+            }
+            sb.append(step1, cursor, m.range.first)
+            sb.append(replacement)
+            cursor = m.range.last + 1
+        }
+        sb.append(step1, cursor, step1.length)
+        return sb.toString()
+    }
+
+    private fun extractFallbackLocation(raw: String, current: String): String {
+        val trimmed = current.trim()
+        if (trimmed.isNotEmpty()) {
+            if (trimmed.length >= 3 && trimmed[0] in listOf('在', '于', '为', '是')) {
+                val rest = trimmed.substring(1).trim()
+                if (rest.length >= 2 &&
+                    Regex("""(?:地点|教室|场地|地址)[：:\s]*${Regex.escape(trimmed.substring(0, 1))}\s*${Regex.escape(rest)}""").containsMatchIn(raw)
+                ) {
+                    return rest.take(32)
+                }
+            }
+            return trimmed
+        }
+        val hit = fallbackLocationPattern.find(raw)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val cleaned = hit
+            .removePrefix("在").removePrefix("于").removePrefix("为").removePrefix("是").removePrefix("定于")
+            .split(Regex("""[，,。.;；\n]|请|届时|提前"""))
+            .firstOrNull().orEmpty()
+            .trim()
+            .trimEnd('，', ',', '。', '.', ';', '；', '（', '(')
+        return if (cleaned.length >= 2) cleaned.take(32) else ""
+    }
+
+    private fun applySingleClockFallback(
+        normalized: String,
+        analysis: NoticeAnalyzerResult,
+        zone: ZoneId
+    ): NoticeAnalyzerResult {
+        if (analysis.startTimeMillis <= 0L || analysis.hasClock || analysis.confirmReason.contains("多个")) {
+            return analysis
+        }
+        val dateHits = dated.findAll(normalized).toList()
+        if (dateHits.size != 1) return analysis
+        val dh = dateHits.first()
+        val primaryClocks = clockSpec.findAll(normalized).filter { m ->
+            m.range.first > dh.range.last &&
+                !normalized.substring((m.range.first - 3).coerceAtLeast(0), m.range.first).any { it in "-—–~～至到" }
+        }.toList()
+        if (primaryClocks.size != 1) return analysis
+        val cm = primaryClocks.first()
+        val period = cm.groupValues[1]
+        var hour = cm.groupValues[2].toIntOrNull() ?: return analysis
+        val colonMin = cm.groupValues[3]
+        val dianMin = cm.groupValues[4]
+        val minute = when {
+            colonMin.isNotEmpty() -> colonMin.toIntOrNull() ?: return analysis
+            dianMin == "半" -> 30
+            dianMin.isNotEmpty() -> dianMin.removeSuffix("分").toIntOrNull() ?: return analysis
+            else -> 0
+        }
+        if (hour == 24 && minute == 0) {
+            hour = 23
+        } else {
+            if (hour !in 0..23 || minute !in 0..59) return analysis
+            if (hour < 12 && (period in listOf("下午", "晚上", "晚间", "傍晚") || (period == "中午" && hour in 1..3))) {
+                hour += 12
+            } else if (hour == 12 && period == "凌晨") {
+                hour = 0
+            }
+        }
+        val baseDate = Instant.ofEpochMilli(analysis.startTimeMillis).atZone(zone).toLocalDate()
+        val patchedStart = baseDate.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+        val isDeadline = analysis.timeKind == "deadline"
+        var patchedEnd = if (isDeadline) 0L else patchedStart + 90 * 60_000L
+        if (!isDeadline) {
+            val tail = normalized.substring((cm.range.last + 1).coerceAtMost(normalized.length))
+            val range = rangeEndLocal.find(tail)
+            if (range != null) {
+                var endH = range.groupValues[1].toIntOrNull() ?: -1
+                val endDigits = range.groupValues[2].ifEmpty { range.groupValues[3] }
+                val endM = if (endDigits == "半") 30 else endDigits.removeSuffix("分").toIntOrNull() ?: 0
+                if (endH in 1..11 && hour >= 12 && endH + 12 <= 23) endH += 12
+                if (endH in 0..23 && endM in 0..59 && endH * 60 + endM > hour * 60 + minute) {
+                    patchedEnd = baseDate.atTime(endH, endM).atZone(zone).toInstant().toEpochMilli()
+                }
+            }
+        }
+        return analysis.copy(
+            startTimeMillis = patchedStart,
+            endTimeMillis = patchedEnd,
+            deadlineMillis = if (isDeadline) patchedStart else analysis.deadlineMillis,
+            eventStartMillis = if (!isDeadline) patchedStart else analysis.eventStartMillis,
+            hasClock = true
+        )
+    }
+
+    internal fun analyzeOffline(
+        raw: String,
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault()
+    ): NoticeAnalyzerResult {
+        val base = RuleBasedAnalyzer.analyze(raw, today = today, zoneId = zone)
+        val resolvedPlace = extractFallbackLocation(raw, base.location)
+        val normalized = normalizeTimeInput(raw)
+        val merged = if (normalized != raw) {
+            val timed = RuleBasedAnalyzer.analyze(normalized, today = today, zoneId = zone)
+            if (timed.startTimeMillis > 0L) {
+                base.copy(
+                    location = resolvedPlace,
+                    startTimeMillis = timed.startTimeMillis,
+                    endTimeMillis = timed.endTimeMillis,
+                    timeDisplay = timed.timeDisplay,
+                    timeKind = timed.timeKind,
+                    deadlineMillis = timed.deadlineMillis,
+                    eventStartMillis = timed.eventStartMillis,
+                    confidence = timed.confidence,
+                    needsConfirmation = timed.needsConfirmation,
+                    confirmReason = timed.confirmReason,
+                    hasClock = timed.hasClock
+                )
+            } else {
+                base.copy(location = resolvedPlace)
+            }
+        } else {
+            base.copy(location = resolvedPlace)
+        }
+        return applySingleClockFallback(normalized, merged, zone)
+    }
+
+    private fun splitTaskClauses(raw: String): List<String> =
+        raw.split(clauseSplitter)
+            .map { part ->
+                val trimmed = part.trim().replaceFirst(listLeadMarker, "").trim()
+                val headerStripped = trimmed.replaceFirst(headerLeadPrefix, "").trim()
+                if (headerStripped.isNotEmpty() && headerStripped != trimmed && dated.containsMatchIn(headerStripped)) {
+                    headerStripped
+                } else {
+                    trimmed
+                }
+            }
+            .filter { it.length >= 3 }
+
+    private fun extractStepTitle(part: String, fallback: String): String {
+        val stripped = part.replaceFirst(stepLeadingPrefix, "").trim()
+        return when {
+            stripped.length >= 2 -> stripped
+            part.isNotBlank() -> part
+            else -> fallback
+        }
+    }
 
     private fun isValidCue(raw: String, range: IntRange, value: String, isCancel: Boolean): Boolean {
         val before = raw.substring((range.first - 14).coerceAtLeast(0), range.first).trimEnd()
@@ -399,7 +616,7 @@ internal object NoticePlan {
             j.put("quiet", true).put("needsConfirm", false).put("confirmReason", "")
         } else j.remove("quiet")
 
-        // Normalize Chinese clock numerals (e.g. 明天下午三点开班会 -> 明天下午3点开班会) for unconfirmed local notices
+        // Normalize Chinese clock numerals and cross-line/cross-word period cues for unconfirmed local notices
         if (match == null &&
             !j.optBoolean("active") &&
             !j.optBoolean("userConfirmed") &&
@@ -408,24 +625,29 @@ internal object NoticePlan {
             j.optString("source") !in listOf("AI", "自动 AI", "手动添加") &&
             kind !in listOf("结果公示", "闲聊")
         ) {
-            val normalizedRaw = normalizeChineseClock(raw)
-            if (normalizedRaw != raw) {
-                val reAnalyzed = RuleBasedAnalyzer.analyze(normalizedRaw, today = date, zoneId = zone)
-                if (reAnalyzed.startTimeMillis > 0L && reAnalyzed.hasClock && !j.optBoolean("timed")) {
-                    j.put("at", reAnalyzed.startTimeMillis)
-                        .put("timed", true)
-                        .put("timeKind", reAnalyzed.timeKind)
-                        .put("confidence", reAnalyzed.confidence)
-                        .put("needsConfirm", reAnalyzed.needsConfirmation)
-                        .put("confirmReason", reAnalyzed.confirmReason)
-                    if (reAnalyzed.endTimeMillis > reAnalyzed.startTimeMillis) {
-                        j.put("endAt", reAnalyzed.endTimeMillis)
-                    } else {
-                        j.remove("endAt")
-                    }
-                    if (reAnalyzed.deadlineMillis > 0L) j.put("deadlineAt", reAnalyzed.deadlineMillis)
-                    if (reAnalyzed.eventStartMillis > 0L) j.put("eventAt", reAnalyzed.eventStartMillis)
+            val reAnalyzed = analyzeOffline(raw, today = date, zone = zone)
+            val prevAt = j.optLong("at", 0L)
+            val pmShiftFix = j.optBoolean("timed") &&
+                reAnalyzed.hasClock &&
+                prevAt > 0L &&
+                reAnalyzed.startTimeMillis - prevAt == 12L * 3600_000L
+            if (reAnalyzed.startTimeMillis > 0L && reAnalyzed.hasClock && (!j.optBoolean("timed") || pmShiftFix)) {
+                j.put("at", reAnalyzed.startTimeMillis)
+                    .put("timed", true)
+                    .put("timeKind", reAnalyzed.timeKind)
+                    .put("confidence", reAnalyzed.confidence)
+                    .put("needsConfirm", reAnalyzed.needsConfirmation)
+                    .put("confirmReason", reAnalyzed.confirmReason)
+                if (reAnalyzed.endTimeMillis > reAnalyzed.startTimeMillis) {
+                    j.put("endAt", reAnalyzed.endTimeMillis)
+                } else {
+                    j.remove("endAt")
                 }
+                if (reAnalyzed.deadlineMillis > 0L) j.put("deadlineAt", reAnalyzed.deadlineMillis)
+                if (reAnalyzed.eventStartMillis > 0L) j.put("eventAt", reAnalyzed.eventStartMillis)
+            }
+            if (j.optString("place").isBlank() && reAnalyzed.location.isNotBlank()) {
+                j.put("place", reAnalyzed.location)
             }
         }
 
@@ -495,25 +717,41 @@ internal object NoticePlan {
         } else j.remove("proposal")
 
         val suggestions = JSONArray()
-        if (kind !in listOf("结果公示", "闲聊", "变更通知")) {
-            val clauses = raw.split(Regex("""[，,。；;\n]|(?:以及|并于|并在|、)(?=\s*\d+月)""")).map(String::trim)
+        if (match == null &&
+            kind !in listOf("结果公示", "闲聊", "变更通知") &&
+            !rescheduleComparison.containsMatchIn(raw)
+        ) {
+            val clauses = splitTaskClauses(raw)
             for (part in clauses) {
                 if (suggestions.length() >= 12) break
                 if (!dated.containsMatchIn(part) || !action.containsMatchIn(part)) continue
-                val a = RuleBasedAnalyzer.analyze(normalizeChineseClock(part), today = date, zoneId = zone)
-                if (a.startTimeMillis <= 0 || a.confirmReason.contains("多个")) continue
-                val title = part.replaceFirst(Regex("""^.*?(?:\d+月\d+[日号]?|今天|明天|后天|明日|明晚|今晚|周[一二三四五六日天])(?:上午|下午|晚上|中午)?(?:\d{1,2}(?:[:：]\d{2}|点半?))?(?:之前|前|完成)?"""), "")
-                    .trim().ifBlank { a.title }
+                if (isChange(part)) continue
+                val a = analyzeOffline(part, today = date, zone = zone)
+                if (a.startTimeMillis <= 0L || a.confirmReason.contains("多个")) continue
+                val title = extractStepTitle(part, a.title)
                 val key = UUID.nameUUIDFromBytes((j.getString("id") + "|" + part).toByteArray()).toString()
                 if ((0 until suggestions.length()).any { suggestions.getJSONObject(it).getString("id") == key }) continue
-                suggestions.put(
-                    JSONObject().put("id", key).put("name", title.take(60)).put("raw", part).put("at", a.startTimeMillis)
-                        .put("period", Regex("上午|下午|晚上|中午|傍晚").find(part)?.value ?: "全天")
-                        .put("timeKind", a.timeKind).put("timed", a.hasClock).put("place", a.location.ifBlank { j.optString("place") })
-                        .put("tag", a.suggestedCategory).put("confidence", a.confidence).put("note", part)
-                        .put("created", j.optLong("created")).put("group", j.optString("group"))
-                        .put("sender", j.optString("sender")).put("parent", j.getString("id"))
-                )
+                val period = periodToken.find(part)?.value?.let(::canonicalPeriod) ?: "全天"
+                val step = JSONObject()
+                    .put("id", key)
+                    .put("name", title.take(60))
+                    .put("raw", part)
+                    .put("at", a.startTimeMillis)
+                    .put("period", period)
+                    .put("timeKind", a.timeKind)
+                    .put("timed", a.hasClock)
+                    .put("place", a.location.ifBlank { j.optString("place") })
+                    .put("tag", a.suggestedCategory)
+                    .put("confidence", a.confidence)
+                    .put("note", part)
+                    .put("created", j.optLong("created"))
+                    .put("group", j.optString("group"))
+                    .put("sender", j.optString("sender"))
+                    .put("parent", j.getString("id"))
+                if (a.endTimeMillis > a.startTimeMillis) {
+                    step.put("endAt", a.endTimeMillis)
+                }
+                suggestions.put(step)
             }
         }
         val ai = j.optJSONArray("aiSteps")

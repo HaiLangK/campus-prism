@@ -364,8 +364,10 @@ internal object Store {
 
     fun parse(raw: String): JSONObject {
         require(raw.isNotBlank() && raw.length <= 32000)
-        val a = RuleBasedAnalyzer.analyze(raw)
         val now = System.currentTimeMillis()
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val a = NoticePlan.analyzeOffline(raw, today = today, zone = zone)
         val obj = JSONObject()
             .put("id", UUID.randomUUID().toString())
             .put("raw", raw)
