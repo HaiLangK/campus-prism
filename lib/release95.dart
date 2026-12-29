@@ -21,14 +21,25 @@ int compareRelease(String tag) {
       .firstMatch(tag);
   if (match == null) throw const FormatException('无法识别发布版本，请查看发布页');
   for (var i = 0; i < 4; i++) {
-    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 6, 2][i];
+    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 7, 0][i];
     if (diff != 0) return diff;
   }
   return 0;
 }
 
 class ReleaseInfo {
-  const ReleaseInfo(this.tag, this.digest);
+  const ReleaseInfo(this.tag, this.digest, {this.size = 0, this.notes = ''});
+  final int size;
+  final String notes;
+  bool get downloadable =>
+      digest != null &&
+      size > 0 &&
+      size <= 256 * 1024 * 1024 &&
+      compareRelease(tag) > 0;
+  Uri get downloadUri => Uri.https(
+    'github.com',
+    '/HaiLangK/campus-prism/releases/download/$tag/CampusPrism-${tag.substring(1)}-share.apk',
+  );
   final String tag;
   final String? digest;
   factory ReleaseInfo.parse(Data json) {
@@ -38,17 +49,23 @@ class ReleaseInfo {
             .hasMatch(tag))
       throw const FormatException('无法识别发布版本，请查看发布页');
     String? digest;
+    int size = 0;
     final assets = json['assets'];
     if (assets is List) {
       final expected = 'CampusPrism-${tag.substring(1)}-share.apk';
       for (final asset in assets.whereType<Map>()) {
         if (asset['name'] != expected) continue;
+        if (asset['size'] is int) size = asset['size'];
         final value = asset['digest'];
         if (value is String && RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(value))
           digest = value.substring(7);
       }
     }
-    return ReleaseInfo(tag, digest);
+    final body = (json['body'] ?? '')
+        .toString()
+        .replaceAll(RegExp(r'^#+ *', multiLine: true), '')
+        .trim();
+    return ReleaseInfo(tag, digest, size: size, notes: body);
   }
   bool? matches(Data? candidate) {
     if (candidate == null ||
@@ -60,7 +77,96 @@ class ReleaseInfo {
   }
 }
 
+Future<void> saveReleaseStream(
+  Stream<List<int>> stream,
+  File file,
+  int expected,
+  void Function(int) progress,
+) async {
+  if (expected <= 0 || expected > 256 * 1024 * 1024)
+    throw const FormatException('安装包大小异常');
+  int received = 0;
+  final sink = file.openWrite();
+  try {
+    await sink.addStream(
+      stream.map((chunk) {
+        received += chunk.length;
+        if (received > expected)
+          throw const FormatException('下载内容超过标注大小，请重新检查更新');
+        progress(received * 100 ~/ expected);
+        return chunk;
+      }),
+    );
+    if (received != expected) throw const FormatException('下载不完整，请重试');
+  } catch (_) {
+    // addStream may already have closed the file on a stream error.
+    try {
+      await sink.close();
+    } on FileSystemException {}
+    rethrow;
+  }
+  await sink.close();
+}
+
 extension Release95 on _Home {
+  void stopDownload() {
+    final client = downloadClient;
+    downloadClient = null;
+    client?.close(force: true);
+  }
+
+  void downloadRelease(ReleaseInfo info) => run(() async {
+    if (!info.downloadable || updatePreview != null) return;
+    final route = _routeStack.last;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12);
+    downloadPercent.value = 0;
+    refresh(() => downloadClient = client);
+    bool active() =>
+        mounted && downloadClient == client && _routeStack.lastOrNull == route;
+    File? file;
+    try {
+      file = File((await native('downloadPath'))['path'] as String);
+      if (!active()) return;
+      final req = await client.getUrl(info.downloadUri);
+      req.headers.set('User-Agent', 'CampusPrism-Android');
+      final res = await req.close().timeout(const Duration(seconds: 25));
+      if (res.statusCode != 200 ||
+          res.redirects.any((r) => r.location.scheme == 'http'))
+        throw const FormatException('下载失败，请打开发布页重试');
+      await saveReleaseStream(
+        res.timeout(const Duration(seconds: 25)),
+        file,
+        info.size,
+        (v) {
+          if (active()) downloadPercent.value = v;
+        },
+      );
+      if (!active()) return;
+      final candidate = await native('verifyDownload');
+      if (!active() || info.matches(candidate) != true) {
+        if (candidate['token'] != null)
+          await native('discardUpdate', candidate['token']);
+        if (active())
+          throw const FormatException('版本、类型或 SHA-256 与 GitHub 不符，已丢弃安装包');
+        return;
+      }
+      refresh(() => updatePreview = candidate);
+    } catch (e) {
+      if (!active()) return;
+      if (e is FormatException || e is PlatformException) rethrow;
+      throw const FormatException('下载中断，请检查网络和剩余空间，或打开发布页下载');
+    } finally {
+      client.close(force: true);
+      if (file != null) {
+        try {
+          await file.delete();
+        } on FileSystemException {}
+      }
+      if (downloadClient == client) downloadClient = null;
+    }
+  });
+
   void checkRelease() => run(() async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 7);
     final route = _routeStack.last;
@@ -220,34 +326,89 @@ extension Release95 on _Home {
     final matched = latest?.matches(preview);
     final edition = localShare ? '分享版' : '自用版';
     return [
-      info95(
-        '校园待办 Prism · 0.9.6 R2',
-        '当前为$edition。手动检查时仅向 GitHub 查询发布信息，不上传待办。',
-        [
-          if (latest != null)
-            feedbackBanner(
-              compareRelease(latest.tag) > 0
-                  ? '发现新版 ${latest.tag}，请前往发布页下载分享版 APK'
-                  : '当前版本已是最新 · GitHub ${latest.tag}',
-              accent: blue,
+      info95('校园待办 Prism · 0.9.7', '当前为$edition。手动检查和下载通过 GitHub 完成，不上传待办。', [
+        if (latest != null)
+          feedbackBanner(
+            compareRelease(latest.tag) > 0
+                ? '发现新版 ${latest.tag}'
+                : '当前版本已是最新 · GitHub ${latest.tag}',
+            accent: blue,
+          ),
+        if (latest != null && compareRelease(latest.tag) > 0) ...[
+          if (latest.notes.isNotEmpty)
+            Text(
+              latest.notes,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: muted, fontSize: 13, height: 1.45),
             ),
-          action('检查更新', checkRelease, primary: true, enabled: !busy),
-          action(
-            '查看最新版本',
-            () => run(() async {
-              await native('openLatest');
-            }),
-            enabled: !busy,
-          ),
-          action(
-            '历史版本',
-            () => run(() async {
-              await native('openReleases');
-            }),
-            enabled: !busy,
-          ),
+          if (!localShare)
+            feedbackBanner(
+              'GitHub 仅提供分享版。安装后将不再内置共享 AI 凭据，保留自用版请使用本地安装包。',
+              accent: amber,
+            ),
+          if (downloadClient != null)
+            ValueListenableBuilder<int>(
+              valueListenable: downloadPercent,
+              builder: (_, percent, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  txt(
+                    percent == 100 ? '正在校验安装包…' : '正在下载 · $percent%',
+                    14,
+                    color: blue,
+                    weight: 6,
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: ColoredBox(
+                      color: subtleFill,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: percent / 100,
+                          child: Container(height: 6, color: blue),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  action('取消下载', stopDownload),
+                ],
+              ),
+            )
+          else if (latest.downloadable && preview == null)
+            action(
+              '下载分享版 · ${(latest.size / 1048576).toStringAsFixed(1)} MiB',
+              () => downloadRelease(latest),
+              primary: true,
+              enabled: !busy,
+            )
+          else if (!latest.downloadable)
+            txt('未找到可校验的分享版，请查看发布页。', 13, color: muted),
         ],
-      ),
+        action(
+          '检查更新',
+          checkRelease,
+          primary: latest?.downloadable != true,
+          enabled: !busy,
+        ),
+        action(
+          '查看最新版本',
+          () => run(() async {
+            await native('openLatest');
+          }),
+          enabled: !busy,
+        ),
+        action(
+          '历史版本',
+          () => run(() async {
+            await native('openReleases');
+          }),
+          enabled: !busy,
+        ),
+      ]),
       if (preview == null)
         info95('本地更新', '从发布页下载分享版 APK，或选择收到的新版安装包。核对版本与签名后再安装。建议先导出备份。', [
           action('选择安装包', pickPackage, enabled: !busy),
@@ -258,7 +419,7 @@ extension Release95 on _Home {
           '包名与签名已匹配 · ${((preview['size'] as int) / 1048576).toStringAsFixed(1)} MiB',
           [
             txt(
-              '0.9.6 R2 · $edition → ${preview['version']} · ${preview['shareable'] == true ? "分享版" : "自用版"}',
+              '0.9.7 · $edition → ${preview['version']} · ${preview['shareable'] == true ? "分享版" : "自用版"}',
               15,
               weight: 6,
             ),

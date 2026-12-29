@@ -103,7 +103,7 @@ void main() {
         if (call.method == 'pickUpdate')
           return jsonEncode({
             'token': 'test-apk',
-            'version': '0.9.7',
+            'version': '0.9.8',
             'size': 66000000,
             'digest': 'a' * 64,
             'shareable': true,
@@ -130,7 +130,7 @@ void main() {
       await click('选择安装包');
       expect(calls, isNot(contains('installUpdate')));
       expect(find.textContaining('将切换到分享版'), findsOneWidget);
-      expect(find.textContaining('0.9.7'), findsOneWidget);
+      expect(find.textContaining('0.9.8'), findsOneWidget);
       await click(install ? '继续系统安装' : '取消更新');
       expect(calls, contains(install ? 'installUpdate' : 'discardUpdate'));
       expect(

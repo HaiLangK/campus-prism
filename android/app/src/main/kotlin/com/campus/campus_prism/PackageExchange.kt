@@ -27,6 +27,7 @@ class PackageExchange(private val host: Activity) {
     init {
         val cache = host.applicationContext
         io.execute {
+            File(cache.cacheDir,"prism-download.part").delete()
             val cutoff = System.currentTimeMillis() - 86400000L
             File(cache.cacheDir,"exchange95").listFiles()?.forEach {
                 if (it.isFile && it.name.endsWith(".apk") && it.lastModified() < cutoff) it.delete()
@@ -44,6 +45,12 @@ class PackageExchange(private val host: Activity) {
     }
     fun handle(method: String, text: String?, reply: Result): Boolean {
         when(method) {
+            "downloadPath" -> reply.success(JSONObject().put("path",File(host.cacheDir,"prism-download.part").path).toString())
+            "verifyDownload" -> {
+                val file = File(host.cacheDir, "prism-download.part")
+                if (!file.isFile) reply.error("missing","下载文件不存在，请重新下载",null)
+                else prepare(Uri.fromFile(file),reply)
+            }
             "openLatest" -> launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/HaiLangK/campus-prism/releases/latest")),reply)
             "installUpdate", "discardUpdate" -> {
                 val file = candidate
@@ -100,7 +107,7 @@ class PackageExchange(private val host: Activity) {
             var staging: File? = null
             try {
                 dir.mkdirs()
-                val file = if(source==null) File(dir,"CampusPrism-0.9.6-R2.apk")
+                val file = if(source==null) File(dir,"CampusPrism-0.9.7.apk")
                     else File.createTempFile("update-", ".apk",dir)
                 staging = file
                 if(source==null) {

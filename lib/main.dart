@@ -207,6 +207,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   int page = 0, day = 0, todoView = 0, inboxFilter = 0;
   Data? updatePreview;
   ReleaseInfo? latestRelease;
+  HttpClient? downloadClient;
+  final downloadPercent = ValueNotifier<int>(0);
   int? previewIndex;
   bool hide = false,
       busy = false,
@@ -313,6 +315,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     undoTimer?.cancel();
     pageController.dispose();
     searchFocus.dispose();
+    stopDownload();
+    downloadPercent.dispose();
     uiRev.dispose();
     WidgetsBinding.instance.removeObserver(this);
     bridge.setMethodCallHandler(null);
@@ -646,6 +650,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           )
         : BaseNavigator.push<void>(context, secondaryPage(kind));
     routeFuture.then((_) {
+      if (kind == 'release') stopDownload();
       if (kind == 'release' && updatePreview != null) {
         final token = updatePreview!['token'];
         updatePreview = null;
@@ -2169,7 +2174,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.6 R2',
+              '数据与附图仅存本机 · 校园待办 Prism 0.9.7',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,
