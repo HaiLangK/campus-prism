@@ -39,10 +39,7 @@ class BatchNoticeSource {
 class BatchNoticeDraft {
   final List<BatchNoticeSource> sources;
   final String combinedText;
-  const BatchNoticeDraft({
-    required this.sources,
-    required this.combinedText,
-  });
+  const BatchNoticeDraft({required this.sources, required this.combinedText});
 }
 
 class BatchTextSegment {
@@ -330,11 +327,7 @@ List<BatchTextSegment> splitBatchEditableText(
   final cleaned = buf.join('\n').trim();
   if (cleaned.isEmpty) return const [];
   return [
-    BatchTextSegment(
-      text: cleaned,
-      provenances: provs,
-      sourceIndices: indices,
-    ),
+    BatchTextSegment(text: cleaned, provenances: provs, sourceIndices: indices),
   ];
 }
 
@@ -419,9 +412,7 @@ List<LocalPreviewItem> expandParsedPreviewItems(
       final stepDraft = <String, dynamic>{
         'name': stepName.isNotEmpty
             ? stepName
-            : (stepRaw.isNotEmpty
-                  ? stepRaw.split('\n').first.trim()
-                  : '未命名待办'),
+            : (stepRaw.isNotEmpty ? stepRaw.split('\n').first.trim() : '未命名待办'),
         'at': s['at'] is int ? s['at'] : parsed['at'],
         'timed': s['timed'] == true,
         if (s['period'] != null) 'period': s['period'],
@@ -472,22 +463,26 @@ List<LocalPreviewItem> expandParsedPreviewItems(
             : (fullEditableRaw.trim().isNotEmpty ? fullEditableRaw : evidence))
       : (parsedRaw.isNotEmpty ? parsedRaw : fullEditableRaw);
   final singleName = (parsed['name'] ?? '').toString().trim();
-  final singleDraft = <String, dynamic>{
-    ...parsed,
-    'name': singleName.isNotEmpty
-        ? singleName
-        : (evidence.isNotEmpty ? evidence.split('\n').first.trim() : '未命名待办'),
-    'group': origin.group,
-    if (origin.sender.isNotEmpty) 'sender': origin.sender,
-    'source': isBatchReview
-        ? '合并拆分提炼'
-        : ((parsed['source'] ?? '').toString().trim().isNotEmpty
-              ? parsed['source']
-              : '本地提炼'),
-    'inbox': !isBatchReview,
-    'raw': rawRecord,
-  }..remove('id')
-   ..remove('steps');
+  final singleDraft =
+      <String, dynamic>{
+          ...parsed,
+          'name': singleName.isNotEmpty
+              ? singleName
+              : (evidence.isNotEmpty
+                    ? evidence.split('\n').first.trim()
+                    : '未命名待办'),
+          'group': origin.group,
+          if (origin.sender.isNotEmpty) 'sender': origin.sender,
+          'source': isBatchReview
+              ? '合并拆分提炼'
+              : ((parsed['source'] ?? '').toString().trim().isNotEmpty
+                    ? parsed['source']
+                    : '本地提炼'),
+          'inbox': !isBatchReview,
+          'raw': rawRecord,
+        }
+        ..remove('id')
+        ..remove('steps');
 
   final quietOrChitchat =
       parsed['quiet'] == true || parsed['isChitchat'] == true;
@@ -522,11 +517,7 @@ extension Management on _Home {
       pasteSelectedIds.clear();
       pastePreviewStale = false;
     });
-    showForm(
-      'paste',
-      {'raw': draft.combinedText},
-      preservePasteReview: true,
-    );
+    showForm('paste', {'raw': draft.combinedText}, preservePasteReview: true);
   }
 
   void resetBatchRawText() {
@@ -575,6 +566,8 @@ extension Management on _Home {
   }
 
   void saveSelectedPastePreview() => run(() async {
+    if (pastePreviewStale) throw const FormatException('请重新提炼后再保存');
+    final payloads = <Data>[];
     final chosen = pastePreviewItems
         .where((e) => pasteSelectedIds.contains(e.previewId))
         .toList();
@@ -613,8 +606,9 @@ extension Management on _Home {
             ..remove('aiSteps')
             ..remove('date')
             ..remove('time');
-      await sync('save', payload);
+      payloads.add(payload);
     }
+    await sync('savePreview', {'items': payloads});
     popToRoot();
     switchPage(0);
     final jumpDt = firstAt != null

@@ -160,7 +160,9 @@ internal object NoticePlan {
         val step1 = normalizeChineseClock(text)
         val clockHits = clockSpec.findAll(step1).toList()
         if (clockHits.isEmpty()) return step1
-        val dateHits = dated.findAll(step1).toList()
+        val dateHits = dated.findAll(step1).iterator()
+        var nextDate = if (dateHits.hasNext()) dateHits.next() else null
+        var lastDateStart: Int? = null
         val sb = StringBuilder(step1.length + 16)
         var cursor = 0
         for (i in clockHits.indices) {
@@ -177,7 +179,11 @@ internal object NoticePlan {
                 val isRangeEnd = beforeRange.any { it in "-—–~～至到" }
                 if (!explicit24h && !isRangeEnd) {
                     val prevClockEnd = if (i > 0) clockHits[i - 1].range.last + 1 else 0
-                    val prevDateStart = dateHits.lastOrNull { it.range.last < m.range.first }?.range?.first
+                    while (nextDate != null && nextDate.range.last < m.range.first) {
+                        lastDateStart = nextDate.range.first
+                        nextDate = if (dateHits.hasNext()) dateHits.next() else null
+                    }
+                    val prevDateStart = lastDateStart
                     val winStart = maxOf(
                         prevClockEnd,
                         prevDateStart ?: (m.range.first - 40).coerceAtLeast(0),
@@ -244,7 +250,7 @@ internal object NoticePlan {
         var hour = cm.groupValues[2].toIntOrNull() ?: return analysis
         val colonMin = cm.groupValues[3]
         val dianMin = cm.groupValues[4]
-        val minute = when {
+        var minute = when {
             colonMin.isNotEmpty() -> colonMin.toIntOrNull() ?: return analysis
             dianMin == "半" -> 30
             dianMin.isNotEmpty() -> dianMin.removeSuffix("分").toIntOrNull() ?: return analysis
@@ -252,6 +258,7 @@ internal object NoticePlan {
         }
         if (hour == 24 && minute == 0) {
             hour = 23
+            minute = 59
         } else {
             if (hour !in 0..23 || minute !in 0..59) return analysis
             if (hour < 12 && (period in listOf("下午", "晚上", "晚间", "傍晚") || (period == "中午" && hour in 1..3))) {
@@ -740,7 +747,7 @@ internal object NoticePlan {
                     .put("period", period)
                     .put("timeKind", a.timeKind)
                     .put("timed", a.hasClock)
-                    .put("place", a.location.ifBlank { j.optString("place") })
+                    .put("place", a.location)
                     .put("tag", a.suggestedCategory)
                     .put("confidence", a.confidence)
                     .put("note", part)

@@ -1442,7 +1442,7 @@ extension ActionsPanel on _Home {
       final splitHint = switch (pasteSplitMode) {
         'paragraph' => '按空行（连续换行）拆为独立段落逐段本地提炼，合并同一事项只需删去中间空行',
         'line' => '按单行换行逐行本地提炼，适合清单式多条通知快速拆分',
-        _ => '保留换行交由本地规则智能合并与多任务拆分（支持 steps 预览）',
+        _ => '自动识别多项任务，保留每项的原文和时间',
       };
       return [
         if (isBatch)
@@ -1464,11 +1464,7 @@ extension ActionsPanel on _Home {
                   ],
                 ),
                 const SizedBox(height: 6),
-                txt(
-                  '已标明每条消息来源；可直接编辑合并，或插入换行 / 空行拆分后本地提炼。',
-                  12,
-                  color: muted,
-                ),
+                txt('可编辑正文，用换行或空行分隔不同事项。', 12, color: muted),
                 const SizedBox(height: 8),
                 for (final src in pasteSources.take(5))
                   Padding(
@@ -1546,11 +1542,7 @@ extension ActionsPanel on _Home {
               action('本地提炼', () => parse(false), primary: true, enabled: !busy),
               const SizedBox(height: 10),
               if (isBatch)
-                txt(
-                  '仅本机离线规则提炼与预览 · 不自动保存，也不会发送到云端 AI',
-                  12,
-                  color: muted,
-                )
+                txt('仅本机离线规则提炼与预览 · 不自动保存，也不会发送到云端 AI', 12, color: muted)
               else ...[
                 txt(
                   aiUsingShared
@@ -1606,10 +1598,7 @@ extension ActionsPanel on _Home {
                 txt('尚未保存 · 可勾选批量加入待办，或点「编辑」单独核对后再保存。', 12, color: muted),
                 if (pastePreviewStale) ...[
                   const SizedBox(height: 8),
-                  feedbackBanner(
-                    '正文或拆分方式已修改，点上方「本地提炼」刷新预览',
-                    accent: amber,
-                  ),
+                  feedbackBanner('正文或拆分方式已修改，点上方「本地提炼」刷新预览', accent: amber),
                 ],
                 const SizedBox(height: 10),
                 for (final item in pastePreviewItems) ...[
@@ -1687,8 +1676,7 @@ extension ActionsPanel on _Home {
                                           color: blue,
                                           weight: 6,
                                         ),
-                                        if (item.fromSteps)
-                                          badge('多任务', blue),
+                                        if (item.fromSteps) badge('多任务', blue),
                                         if (d['needsConfirm'] == true)
                                           badge('待确认', amber),
                                         if (d['isChitchat'] == true)
@@ -1756,7 +1744,10 @@ extension ActionsPanel on _Home {
                       : '加入所选待办（${pasteSelectedIds.length}）',
                   saveSelectedPastePreview,
                   primary: true,
-                  enabled: !busy && pasteSelectedIds.isNotEmpty,
+                  enabled:
+                      !busy &&
+                      !pastePreviewStale &&
+                      pasteSelectedIds.isNotEmpty,
                 ),
               ],
             ),

@@ -1064,6 +1064,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
 
     final segments = splitBatchEditableText(raw, mode: pasteSplitMode);
+    if (segments.length > 100) throw const FormatException('请一次提炼不超过 100 段');
     if (segments.isEmpty) {
       throw const FormatException('请输入有效的通知正文（来源标记以外的内容不能为空）');
     }
@@ -1077,8 +1078,19 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         'group': '手动导入',
         if ((j['raw'] ?? '').toString().trim().isEmpty) 'raw': raw,
       });
+      if (j['proposal'] != null) {
+        await sync('save', {...j, 'active': false});
+        popToRoot();
+        switchPage(1);
+        openDetail(
+          tasks.firstWhere((v) => v.id == j['id'], orElse: () => Task(j)),
+          internal: true,
+        );
+        return;
+      }
       final hasSteps =
-          j['steps'] is List && (j['steps'] as List).whereType<Map>().isNotEmpty;
+          j['steps'] is List &&
+          (j['steps'] as List).whereType<Map>().isNotEmpty;
       if (!hasSteps &&
           j['proposal'] == null &&
           j['quiet'] != true &&
@@ -1103,14 +1115,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         pasteSelectedIds
           ..clear()
           ..addAll(
-            items
-                .where((e) => !e.quietOrChitchat)
-                .map((e) => e.previewId),
+            items.where((e) => !e.quietOrChitchat).map((e) => e.previewId),
           );
         pastePreviewStale = false;
-        _bindFeedback(
-          nextNotice: '已本地提炼 ${items.length} 项预览（未保存，请确认后加入）',
-        );
+        _bindFeedback(nextNotice: '已本地提炼 ${items.length} 项预览（未保存，请确认后加入）');
       });
       return;
     }
@@ -1118,6 +1126,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final items = <LocalPreviewItem>[];
     for (final seg in segments) {
       final parsed = await native('parse', seg.text);
+      if (parsed['proposal'] != null) {
+        throw const FormatException('含有改期或取消通知，请在原通知中单独确认变更');
+      }
       items.addAll(
         expandParsedPreviewItems(
           parsed,
@@ -1135,14 +1146,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       pasteSelectedIds
         ..clear()
         ..addAll(
-          items
-              .where((e) => !e.quietOrChitchat)
-              .map((e) => e.previewId),
+          items.where((e) => !e.quietOrChitchat).map((e) => e.previewId),
         );
       pastePreviewStale = false;
-      _bindFeedback(
-        nextNotice: '已本地提炼 ${items.length} 项预览（仅本机预览，未保存也未外发）',
-      );
+      _bindFeedback(nextNotice: '已本地提炼 ${items.length} 项预览（仅本机预览，未保存也未外发）');
     });
   }, isAi: useAi);
 
@@ -1934,7 +1941,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.4',
+              '数据与附图仅存本机 · 校园待办 Prism 0.9.4 R2',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,

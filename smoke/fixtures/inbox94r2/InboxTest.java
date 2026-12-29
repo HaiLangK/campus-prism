@@ -95,7 +95,7 @@ public class InboxTest extends Instrumentation {
             check(item.getJSONArray("timeline").length()==4,"missing original messages");
             Calendar when=Calendar.getInstance();
             when.setTimeInMillis(item.getLong("at"));
-            check(item.optBoolean("timed") && when.get(Calendar.HOUR_OF_DAY)==19 && when.get(Calendar.MINUTE)==30,"expected 19:30, got "+when.getTime());
+            check(item.optBoolean("timed") && when.get(Calendar.HOUR_OF_DAY)==19 && when.get(Calendar.MINUTE)==30,"expected 19:30, got "+when.getTime()+" active="+item.optBoolean("active")+" raw="+item.optString("raw")+" direct="+stCls.getMethod("parse",String.class).invoke(store,item.optString("raw")));
             check("教三301".equals(item.optString("place")),"place "+item.optString("place"));
             commitOne(c,store,commitBatch,batchCtor,partCtor,group,"班长","周五前提交高数作业",now+96000);
             check(loadGroup(c,group).size()==2,"unrelated homework swallowed");
@@ -132,7 +132,17 @@ public class InboxTest extends Instrumentation {
             JSONObject cancellation=(JSONObject)parse.invoke(store,"明天班会取消");
             check("取消".equals(cancellation.getJSONObject("proposal").getString("type")) &&
                 cancellation.optBoolean("reviewOnly"),"missing cancellation review");
-            result.putString("status","PASS 4 fragments, location, 19:30, topic isolation, 3 deadlines, selective add, replay, chitchat and change guards");
+            Method batchSave=stCls.getMethod("savePreview",Context.class,JSONObject.class);
+            JSONObject a=new JSONObject().put("name","作业一").put("id",marker+"_a").put("active",true).put("at",now+86400000);
+            JSONObject b=new JSONObject(a.toString()).put("name","作业二").put("id",marker+"_b");
+            JSONObject req=new JSONObject().put("items",new JSONArray().put(a).put(a));
+            try{ batchSave.invoke(store,c,req); throw new AssertionError("duplicate accepted"); }
+            catch(InvocationTargetException expected){check(expected.getCause() instanceof IllegalArgumentException,"bad exception");}
+            check(find.invoke(store,c,a.getString("id"))==null,"partial save after failure");
+            req.put("items",new JSONArray().put(a).put(b));
+            batchSave.invoke(store,c,req);
+            check(find.invoke(store,c,a.getString("id"))!=null && find.invoke(store,c,b.getString("id"))!=null,"batch missing");
+            result.putString("status","PASS 4 fragments, location, 19:30, topic isolation, 3 deadlines, selective add, replay, chitchat, change guards, batch rollback and commit");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable e) {
             result.putString("error", android.util.Log.getStackTraceString(e));

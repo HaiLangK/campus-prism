@@ -162,6 +162,29 @@ internal object Store {
         }
     }
 
+    fun savePreview(c: Context, request: JSONObject) {
+        val items = request.getJSONArray("items")
+        require(items.length() in 1..100) { "请一次选择 1 至 100 项" }
+        val database = db(c)
+        val added = mutableListOf<JSONObject>()
+        database.beginTransaction()
+        try {
+            for (i in 0 until items.length()) {
+                val item = items.getJSONObject(i)
+                require(item.optBoolean("active") && item.optLong("at") > 0 &&
+                    !item.has("proposal") && item.getString("name").isNotBlank())
+                val id = item.getString("id")
+                require(id.isNotBlank() && findItem(c, id) == null) { "待办已存在，请刷新" }
+                item.put("images", JSONArray())
+                database.execSQL("INSERT INTO items VALUES(?,?)", arrayOf(id, item.toString()))
+                added.add(item)
+            }
+            database.setTransactionSuccessful()
+        } finally { database.endTransaction() }
+        PrismWidgets.refresh(c)
+        ReminderScheduler.syncChanged(c, added)
+    }
+
     fun bulk(c: Context, request: JSONObject) {
         val ids=request.getJSONArray("ids")
         val op=request.getString("op")
@@ -588,6 +611,9 @@ internal object Store {
 
     private fun shouldAutoActivate(prefs: SharedPreferences, parsed: JSONObject): Boolean {
         if (parsed.optBoolean("reviewOnly")) return false
+        // Wait for the next fragment instead of locking a vague evening event to 09:00.
+        if (!parsed.optBoolean("timed") && parsed.optString("timeKind") == "event" &&
+            Regex("明晚|今晚|明早|早上|上午|中午|下午|傍晚|晚上|晚间|凌晨").containsMatchIn(parsed.optString("raw"))) return false
         if (!prefs.getBoolean("auto", false)) return false
         if (parsed.optBoolean("isChitchat", false)) return false
         if (parsed.optBoolean("needsConfirm", false)) return false
@@ -1136,6 +1162,7 @@ class MainActivity : FlutterActivity() {
                             Timeline.arrange(c, JSONObject(arg))
                             Store.state(c)
                         }
+                        "savePreview" -> { Store.savePreview(c, JSONObject(arg)); Store.state(c) }
                         "save" -> {
                             val item = JSONObject(arg)
                             val old = Store.findItem(c, item.getString("id"))
