@@ -25,10 +25,27 @@ object RuleBasedAnalyzer {
         Pattern.compile("【([\\u4e00-\\u9fa5A-Za-z0-9_]{2,15})】|\\[([\\u4e00-\\u9fa5A-Za-z0-9_]{2,15})\\]")
 
     private val CHITCHAT_EXACT = setOf(
-        "收到", "收到！", "收到。", "好的", "好的！", "好哒", "好嘞", "明白", "了解了", "了解",
-        "谢谢", "谢谢老师", "谢谢辅导员", "谢谢学长", "谢谢学姐", "感谢", "辛苦了", "老师辛苦了",
-        "已填", "已提交", "已报名", "已收到", "已阅读", "已完成", "填好了", "交了",
-        "ok", "okay", "roger", "1", "+1", "哈哈", "哈哈哈", "哈哈哈哈", "嗯", "嗯嗯", "行", "可以"
+        "收到", "收到！", "收到。", "收到啦", "收到啦！", "收到谢谢", "收到谢谢老师", "收到老师",
+        "好的", "好的！", "好的老师", "好的谢谢", "好的谢谢老师", "好的呢", "好的呀", "好哒", "好嘞", "好", "好滴",
+        "明白", "明白了", "了解了", "了解", "知道了", "知悉", "已阅", "已看", "已查看",
+        "谢谢", "谢谢老师", "谢谢辅导员", "谢谢班长", "谢谢学委", "谢谢学长", "谢谢学姐",
+        "感谢", "感谢老师", "感谢通知", "辛苦了", "老师辛苦了", "辛苦老师", "辅导员辛苦了", "班长辛苦了",
+        "已填", "已填写", "已提交", "已上传", "已报名", "已收到", "已阅读", "已完成", "已打卡", "已签到", "已确认",
+        "收到已填", "收到已提交", "收到已报名", "好的已填", "好的已提交", "好的已报名",
+        "填好了", "交了", "交好了", "报了", "报好了",
+        "ok", "okay", "okk", "roger", "copy", "yes", "yep",
+        "1", "+1", "111", "666", "哈哈", "哈哈哈", "哈哈哈哈", "嗯", "嗯嗯", "嗯哼",
+        "行", "行行行", "可以", "没问题", "赞", "点赞", "支持", "加油", "冲", "蹲", "插眼"
+    )
+
+    private val QQ_EMOJI_TAG = Regex(
+        """\[(?:表情|动画表情|点赞|玫瑰|抱拳|强|ok|OK|比心|握手|微笑|呲牙|龇牙|害羞|鼓掌|太阳|合十|偷笑|捂脸|流泪|笑哭|加油|赞|好的|收到)\]"""
+    )
+    private val NON_CONTENT_CHARS = Regex("""[\s\p{P}\p{S}\p{Cf}\p{Mn}\p{Me}]+""")
+    private val CHITCHAT_CN_CLOCK_GUARD = Regex("""[一二两三四五六七八九十]{1,2}点(?:半|整|一刻|三刻|\d{1,2}分?)?""")
+    private val CHITCHAT_CHANGE_GUARD = Regex(
+        """改期|改时间|改地点|换教室|换地点|改到|改至|改在|改成|改为|延期|延后|顺延|推迟|推延|提前|""" +
+            """取消|不开了|不用开了|不用去了|不用交了|不用提交了|不考了|停课|停办|停开|作废|不再(?:举行|开展|举办|召开|进行)"""
     )
 
     private val ACTIONABLE_CUES = listOf(
@@ -285,17 +302,24 @@ object RuleBasedAnalyzer {
         val normalized = text.trim().lowercase(Locale.ROOT)
         if (normalized.isEmpty()) return true
         if (normalized.contains("[群文件]") || normalized.contains("【群文件】") ||
-            normalized.contains("@全体成员") ||
-            Regex("""(?:结果|名单)(?:已出|出炉|公示|公布|已发布|已公布)""").containsMatchIn(normalized)) return false
+            normalized.contains("@全体成员") || normalized.contains("@所有人") ||
+            normalized.contains("@全体同学") ||
+            normalized.contains("http://") || normalized.contains("https://") ||
+            Regex("""(?:结果|名单|成绩)(?:已出|出炉|公示|公布|已发布|已公布)""").containsMatchIn(normalized)
+        ) return false
         val stripped = normalized
+            .replace(QQ_EMOJI_TAG, "")
             .replace(Regex("""@[\u4e00-\u9fa5A-Za-z0-9_\-]{1,20}"""), "")
-            .replace(Regex("""[\s,.!?;:~，。！？；：～、]+"""), "")
+            .replace(NON_CONTENT_CHARS, "")
         if (stripped.isEmpty()) return true
         if (normalized in CHITCHAT_EXACT || stripped in CHITCHAT_EXACT) return true
         val hasActionCue = ACTIONABLE_CUES.any { text.contains(it, ignoreCase = true) }
-        val hasTime = absoluteDate.containsMatchIn(text) || relativeDate.containsMatchIn(text) || clock.containsMatchIn(text)
+        val hasRegCue = REGISTRATION_CUES.any { text.contains(it, ignoreCase = true) }
+        val hasChangeCue = CHITCHAT_CHANGE_GUARD.containsMatchIn(text)
+        val hasTime = absoluteDate.containsMatchIn(text) || relativeDate.containsMatchIn(text) ||
+            clock.containsMatchIn(text) || CHITCHAT_CN_CLOCK_GUARD.containsMatchIn(text)
         val hasLoc = extractLocation(text).isNotEmpty()
-        if (!hasActionCue && !hasTime && !hasLoc) {
+        if (!hasActionCue && !hasRegCue && !hasChangeCue && !hasTime && !hasLoc) {
             if (stripped.length <= 12) return true
             if (text.endsWith("?") || text.endsWith("？")) {
                 if (stripped.length <= 24) return true
