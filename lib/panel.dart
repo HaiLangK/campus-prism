@@ -46,6 +46,7 @@ extension ActionsPanel on _Home {
     String hint = '',
     bool secret = false,
     bool readOnly = false,
+    ValueChanged<String>? onChanged,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: Column(
@@ -71,6 +72,7 @@ extension ActionsPanel on _Home {
                 obscureText: secret,
                 autocorrect: false,
                 enableSuggestions: !secret,
+                onChanged: onChanged,
                 style: TextStyle(color: cs.onSurface, fontSize: 15),
                 decoration: InputDecoration(
                   hintText: hint,
@@ -863,7 +865,7 @@ extension ActionsPanel on _Home {
           {
             'edit': '确认待办',
             'new': '新建待办',
-            'paste': '粘贴通知',
+            'paste': pasteSources.isNotEmpty ? '合并与拆分提炼' : '粘贴通知',
             'group': 'QQ 群监听',
             'ai': 'AI 提炼设置',
           }[modal] ??
@@ -985,7 +987,7 @@ extension ActionsPanel on _Home {
           {
             'edit': '确认待办',
             'new': '新建待办',
-            'paste': '粘贴通知',
+            'paste': pasteSources.isNotEmpty ? '合并与拆分提炼' : '粘贴通知',
             'group': 'QQ 群监听',
             'ai': 'AI 提炼设置',
             'import': '导入旧版数据',
@@ -1436,34 +1438,329 @@ extension ActionsPanel on _Home {
     }
 
     if (modal == 'paste') {
+      final isBatch = pasteSources.isNotEmpty;
+      final splitHint = switch (pasteSplitMode) {
+        'paragraph' => '按空行（连续换行）拆为独立段落逐段本地提炼，合并同一事项只需删去中间空行',
+        'line' => '按单行换行逐行本地提炼，适合清单式多条通知快速拆分',
+        _ => '保留换行交由本地规则智能合并与多任务拆分（支持 steps 预览）',
+      };
       return [
+        if (isBatch)
+          tile(
+            Column(
+              key: const ValueKey('batch_provenance_card'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: txt(
+                        '已按顺序合并 ${pasteSources.length} 条通知',
+                        14,
+                        weight: 7,
+                      ),
+                    ),
+                    badge('仅本地 · 未保存', blue),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                txt(
+                  '已标明每条消息来源；可直接编辑合并，或插入换行 / 空行拆分后本地提炼。',
+                  12,
+                  color: muted,
+                ),
+                const SizedBox(height: 8),
+                for (final src in pasteSources.take(5))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '${src.index}. ${src.provenanceLabel.isNotEmpty ? src.provenanceLabel : "通知"}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: muted, fontSize: 12),
+                    ),
+                  ),
+                if (pasteSources.length > 5)
+                  txt(
+                    '… 共 ${pasteSources.length} 条来源（完整来源见下方正文）',
+                    12,
+                    color: muted,
+                  ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: tap(
+                    resetBatchRawText,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 4,
+                        horizontal: 6,
+                      ),
+                      child: txt('恢复初始合并正文', 12, color: blue, weight: 6),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         tile(
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               field(
                 'raw',
-                '通知原文',
-                lines: 7,
-                hint: '把 QQ 消息粘贴到这里，提炼后可以修改',
+                isBatch ? '合并正文（可编辑合并，或通过换行拆分）' : '通知原文',
+                lines: isBatch ? 9 : 7,
+                hint: isBatch
+                    ? '编辑或按换行拆分多条通知，仅本机离线提炼'
+                    : '把 QQ 消息粘贴到这里，提炼后可以修改，支持换行拆分多条',
                 readOnly: busy,
+                onChanged: (_) {
+                  if (pastePreviewItems.isNotEmpty && !pastePreviewStale) {
+                    refresh(() => pastePreviewStale = true);
+                  }
+                },
               ),
-              action('本地提炼', () => parse(false), primary: true, enabled: !busy),
-              const SizedBox(height: 10),
-              txt(
-                aiUsingShared
-                    ? '共享 AI（智谱 $sharedModel）· 仅本次点击发送正文，不含附图'
-                    : aiHasCustomKey
-                    ? '个人配置（$aiCurrentModel）· 仅本次点击发送正文，不含附图'
-                    : '当前仅本地规则 · 点下方将安全回退本地并保留原文',
-                12,
-                color: muted,
+              txt('拆分与提炼方式', 12, color: muted, weight: 6),
+              const SizedBox(height: 6),
+              SegmentedControl<String>(
+                segments: const [
+                  ('auto', '智能提炼'),
+                  ('paragraph', '按空行拆分'),
+                  ('line', '按换行拆分'),
+                ],
+                value: pasteSplitMode,
+                onChanged: (v) {
+                  if (busy) return;
+                  refresh(() {
+                    pasteSplitMode = v;
+                    if (pastePreviewItems.isNotEmpty) {
+                      pastePreviewStale = true;
+                    }
+                  });
+                },
               ),
               const SizedBox(height: 6),
-              action('AI 提炼（失败自动回退本地）', () => parse(true), enabled: !busy),
+              txt(splitHint, 12, color: muted),
+              const SizedBox(height: 12),
+              action('本地提炼', () => parse(false), primary: true, enabled: !busy),
+              const SizedBox(height: 10),
+              if (isBatch)
+                txt(
+                  '仅本机离线规则提炼与预览 · 不自动保存，也不会发送到云端 AI',
+                  12,
+                  color: muted,
+                )
+              else ...[
+                txt(
+                  aiUsingShared
+                      ? '共享 AI（智谱 $sharedModel）· 仅本次点击发送正文，不含附图'
+                      : aiHasCustomKey
+                      ? '个人配置（$aiCurrentModel）· 仅本次点击发送正文，不含附图'
+                      : '当前仅本地规则 · 点下方将安全回退本地并保留原文',
+                  12,
+                  color: muted,
+                ),
+                const SizedBox(height: 6),
+                action('AI 提炼（失败自动回退本地）', () => parse(true), enabled: !busy),
+              ],
             ],
           ),
         ),
+        if (pastePreviewItems.isNotEmpty)
+          tile(
+            Column(
+              key: const ValueKey('paste_local_preview'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: txt(
+                        '本地提炼预览 · ${pastePreviewItems.length} 项',
+                        15,
+                        weight: 7,
+                      ),
+                    ),
+                    if (pastePreviewItems.length > 1)
+                      tap(
+                        toggleAllPastePreviewItems,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 4,
+                            horizontal: 6,
+                          ),
+                          child: txt(
+                            pasteSelectedIds.length == pastePreviewItems.length
+                                ? '清空'
+                                : '全选',
+                            13,
+                            color: blue,
+                            weight: 6,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                txt('尚未保存 · 可勾选批量加入待办，或点「编辑」单独核对后再保存。', 12, color: muted),
+                if (pastePreviewStale) ...[
+                  const SizedBox(height: 8),
+                  feedbackBanner(
+                    '正文或拆分方式已修改，点上方「本地提炼」刷新预览',
+                    accent: amber,
+                  ),
+                ],
+                const SizedBox(height: 10),
+                for (final item in pastePreviewItems) ...[
+                  Builder(
+                    builder: (_) {
+                      final d = item.draft;
+                      final selected = pasteSelectedIds.contains(
+                        item.previewId,
+                      );
+                      final title = (d['name'] ?? '').toString().trim();
+                      final place = (d['place'] ?? '').toString().trim();
+                      final timeKind = (d['timeKind'] ?? 'unknown').toString();
+                      final conf = d['confidence'] is num
+                          ? (d['confidence'] as num).round()
+                          : null;
+                      final reason = (d['confirmReason'] ?? '')
+                          .toString()
+                          .trim();
+                      return Container(
+                        key: ValueKey('paste_preview_${item.previewId}'),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? blue.withValues(alpha: .075)
+                              : base.withValues(alpha: .7),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: selected
+                                ? blue.withValues(alpha: .35)
+                                : hairline,
+                            width: 0.75,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            tap(
+                              () => togglePastePreviewItem(item.previewId),
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  right: 8,
+                                  top: 2,
+                                ),
+                                child: Icon(
+                                  selected
+                                      ? Icons.check_box_rounded
+                                      : Icons.check_box_outline_blank_rounded,
+                                  color: selected ? blue : muted,
+                                  size: 21,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: tap(
+                                () => togglePastePreviewItem(item.previewId),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    txt(
+                                      title.isNotEmpty ? title : '未命名待办',
+                                      15,
+                                      weight: 6,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        txt(
+                                          '${formatPreviewStepTime(d)} · ${timeKindLabel(timeKind)}${place.isNotEmpty ? " · $place" : ""}',
+                                          12,
+                                          color: blue,
+                                          weight: 6,
+                                        ),
+                                        if (item.fromSteps)
+                                          badge('多任务', blue),
+                                        if (d['needsConfirm'] == true)
+                                          badge('待确认', amber),
+                                        if (d['isChitchat'] == true)
+                                          badge('闲聊', muted),
+                                        if (d['category'] == '自愿报名')
+                                          badge('自愿报名', blue),
+                                        if (d['category'] == '结果公示')
+                                          badge('结果公示', muted),
+                                        if (d['proposal'] != null)
+                                          badge('变更建议', amber),
+                                      ],
+                                    ),
+                                    if (item.provenance.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '来源：${item.provenance}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: muted,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                    if (item.evidence.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${item.evidence}${conf != null ? " · 置信度 $conf%" : ""}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: muted,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                    if (reason.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      txt(reason, 12, color: amber),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                            tap(
+                              () => editPastePreviewItem(item),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
+                                child: txt('编辑', 13, color: blue, weight: 6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+                const SizedBox(height: 4),
+                action(
+                  pasteSelectedIds.isEmpty
+                      ? '请勾选要加入的待办'
+                      : '加入所选待办（${pasteSelectedIds.length}）',
+                  saveSelectedPastePreview,
+                  primary: true,
+                  enabled: !busy && pasteSelectedIds.isNotEmpty,
+                ),
+              ],
+            ),
+          ),
       ];
     }
 

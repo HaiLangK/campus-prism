@@ -209,6 +209,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       undoLabel = '';
   Data draft = {}, config = {};
   Data? importPreview, undoPrevious;
+  List<BatchNoticeSource> pasteSources = const [];
+  String pasteInitialRaw = '';
+  String pasteSplitMode = 'auto';
+  List<LocalPreviewItem> pastePreviewItems = const [];
+  final Set<String> pasteSelectedIds = <String>{};
+  bool pastePreviewStale = false;
   Timer? undoTimer;
   Timer? _minuteTick;
   void _armClock() {
@@ -530,6 +536,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  void _clearPasteReviewState() {
+    pasteSources = const [];
+    pasteInitialRaw = '';
+    pasteSplitMode = 'auto';
+    pastePreviewItems = const [];
+    pasteSelectedIds.clear();
+    pastePreviewStale = false;
+  }
+
   void popToRoot() {
     if (mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -543,6 +558,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       importPreview = null;
       importPayload = '';
       importSourceLabel = '';
+      _clearPasteReviewState();
       fields['key']!.clear();
       fields['importJson']!.clear();
     });
@@ -565,7 +581,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final Future<void> routeFuture = _sheetModals.contains(kind)
         ? showFormSheet<void>(
             context: context,
-            props: kind == 'new' || kind == 'edit'
+            props: kind == 'new' || kind == 'edit' || kind == 'paste'
                 ? const SheetProps(detents: [.84, .96])
                 : const SheetProps(),
             builder: (sheetCtx) => sheetPage(sheetCtx, kind),
@@ -586,6 +602,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           importPreview = null;
           importPayload = '';
           importSourceLabel = '';
+          _clearPasteReviewState();
           fields['key']!.clear();
           fields['importJson']!.clear();
         });
@@ -701,8 +718,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     Data values, {
     String banner = '',
     bool internal = false,
+    bool preservePasteReview = false,
   }) {
     if (!internal && busy) return;
+    if (next == 'paste' && !preservePasteReview) {
+      _clearPasteReviewState();
+    }
     for (final e in fields.entries) {
       if (e.key == 'search') continue;
       if (e.key == 'raw' &&
@@ -1027,35 +1048,102 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     if (raw.isEmpty || raw.length > 32000) {
       throw const FormatException('请输入 1 至 32000 字的通知');
     }
-    final j = await native('parse', raw);
-    j.addAll({
-      'inbox': true,
-      'group': '手动导入',
-      if ((j['raw'] ?? '').toString().trim().isEmpty) 'raw': raw,
-    });
-    if (!useAi &&
-        (j['steps'] != null ||
-            j['proposal'] != null ||
-            j['quiet'] == true ||
-            j['category'] == '自愿报名')) {
-      await sync('save', {...j, 'active': false});
-      popToRoot();
-      switchPage(1);
-      final target = tasks.firstWhere(
-        (v) => v.id == j['id'],
-        orElse: () => Task({...j, 'active': false}),
-      );
-      openDetail(target, internal: true);
+    final isBatchReview = pasteSources.isNotEmpty;
+    if (useAi) {
+      if (isBatchReview) {
+        throw const FormatException('批量合并与拆分复核仅支持本机离线提炼，不会发送正文');
+      }
+      final j = await native('parse', raw);
+      j.addAll({
+        'inbox': true,
+        'group': '手动导入',
+        if ((j['raw'] ?? '').toString().trim().isEmpty) 'raw': raw,
+      });
+      await sendAi(j);
       return;
     }
-    if (useAi) {
-      await sendAi(j);
-    } else {
-      final hint = j['needsConfirm'] == true
-          ? (j['confirmReason'] ?? '解析置信度较低，请核对时间与详情').toString()
-          : '';
-      edit(j, banner: hint, internal: true);
+
+    final segments = splitBatchEditableText(raw, mode: pasteSplitMode);
+    if (segments.isEmpty) {
+      throw const FormatException('请输入有效的通知正文（来源标记以外的内容不能为空）');
     }
+    final provenanceSections = extractProvenanceSections(raw);
+
+    if (!isBatchReview && pasteSplitMode == 'auto' && segments.length == 1) {
+      final seg = segments.first;
+      final j = await native('parse', seg.text);
+      j.addAll({
+        'inbox': true,
+        'group': '手动导入',
+        if ((j['raw'] ?? '').toString().trim().isEmpty) 'raw': raw,
+      });
+      final hasSteps =
+          j['steps'] is List && (j['steps'] as List).whereType<Map>().isNotEmpty;
+      if (!hasSteps &&
+          j['proposal'] == null &&
+          j['quiet'] != true &&
+          j['category'] != '自愿报名') {
+        final hint = j['needsConfirm'] == true
+            ? (j['confirmReason'] ?? '解析置信度较低，请核对时间与详情').toString()
+            : '';
+        edit(j, banner: hint, internal: true);
+        return;
+      }
+      final items = expandParsedPreviewItems(
+        j,
+        segment: seg,
+        provenanceSections: provenanceSections,
+        batchSources: pasteSources,
+        startIndex: 0,
+        isBatchReview: false,
+        fullEditableRaw: raw,
+      );
+      refresh(() {
+        pastePreviewItems = items;
+        pasteSelectedIds
+          ..clear()
+          ..addAll(
+            items
+                .where((e) => !e.quietOrChitchat)
+                .map((e) => e.previewId),
+          );
+        pastePreviewStale = false;
+        _bindFeedback(
+          nextNotice: '已本地提炼 ${items.length} 项预览（未保存，请确认后加入）',
+        );
+      });
+      return;
+    }
+
+    final items = <LocalPreviewItem>[];
+    for (final seg in segments) {
+      final parsed = await native('parse', seg.text);
+      items.addAll(
+        expandParsedPreviewItems(
+          parsed,
+          segment: seg,
+          provenanceSections: provenanceSections,
+          batchSources: pasteSources,
+          startIndex: items.length,
+          isBatchReview: isBatchReview,
+          fullEditableRaw: raw,
+        ),
+      );
+    }
+    refresh(() {
+      pastePreviewItems = items;
+      pasteSelectedIds
+        ..clear()
+        ..addAll(
+          items
+              .where((e) => !e.quietOrChitchat)
+              .map((e) => e.previewId),
+        );
+      pastePreviewStale = false;
+      _bindFeedback(
+        nextNotice: '已本地提炼 ${items.length} 项预览（仅本机预览，未保存也未外发）',
+      );
+    });
   }, isAi: useAi);
 
   bool get aiUsingShared => config['shared'] == true;
