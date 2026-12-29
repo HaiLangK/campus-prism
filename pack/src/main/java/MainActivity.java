@@ -1,0 +1,1 @@
+package com.campus.campus_prism; public class MainActivity extends io.flutter.embedding.android.FlutterActivity { @Override public void configureFlutterEngine(io.flutter.embedding.engine.FlutterEngine engine) {} }

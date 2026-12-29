@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prism_widget_small_label">今日概览</string>
+    <string name="prism_widget_wide_label">近期待办</string>
+    <string name="prism_widget_large_label">校园日程</string>
+    <string name="prism_widget_small_desc">今日待办进度与最近一项日程，点击快速查看或新建</string>
+    <string name="prism_widget_wide_desc">横幅展示近期待办清单，支持桌面直接勾选完成</string>
+    <string name="prism_widget_large_desc">完整校园日程卡片，快速核对今日与近期安排并一键完成</string>
+</resources>

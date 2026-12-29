@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small_title">今日概览</string>
+    <string name="widget_wide_title">近期待办</string>
+    <string name="widget_large_title">校园日程</string>
+    <string name="widget_add_desc">添加待办</string>
+    <string name="widget_complete_desc">完成待办</string>
+    <string name="widget_open_app_desc">打开校园待办 Prism</string>
+    <string name="widget_empty_small_title">暂无待办安排</string>
+    <string name="widget_empty_small_sub">轻点记录新日程</string>
+    <string name="widget_empty_wide_title">近期暂无待办</string>
+    <string name="widget_empty_wide_sub">点击右上角 + 随时新建</string>
+    <string name="widget_empty_large_title">近期暂无待办日程</string>
+    <string name="widget_empty_large_sub">保持好节奏，点右上角 + 添加新安排</string>
+</resources>

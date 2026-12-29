@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_surface"
+    android:clipToOutline="true"
+    android:contentDescription="@string/widget_wide_title">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingBottom="@dimen/widget_pad_wide_v"
+        android:paddingEnd="@dimen/widget_pad_wide_h"
+        android:paddingStart="@dimen/widget_pad_wide_h"
+        android:paddingTop="@dimen/widget_pad_wide_v">
+
+        <!-- Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="3.5dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_shape_bar_v"
+                android:tint="@color/widget_accent_default" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_wide_title"
+                android:textColor="@color/widget_preview_ink"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="1 逾期 · 共 4 项"
+                android:textColor="@color/widget_preview_coral"
+                android:textSize="11sp" />
+
+            <FrameLayout
+                android:layout_width="@dimen/widget_add_btn_size"
+                android:layout_height="@dimen/widget_add_btn_size">
+
+                <ImageView
+                    android:layout_width="@dimen/widget_add_btn_size"
+                    android:layout_height="@dimen/widget_add_btn_size"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_shape_circle"
+                    android:tint="@color/widget_preview_add_bg"
+                    android:tintMode="src_in" />
+
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_ic_add"
+                    android:tint="@color/widget_accent_default" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- 3 Actionable Rows -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Row 1: Overdue -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="@dimen/widget_check_icon_size"
+                    android:layout_height="@dimen/widget_check_icon_size"
+                    android:layout_marginEnd="9dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_ic_check_ring"
+                    android:tint="@color/widget_preview_coral" />
+
+                <ImageView
+                    android:layout_width="3dp"
+                    android:layout_height="11dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_shape_bar_v"
+                    android:tint="@color/widget_preview_tag_exam" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="数字电路实验报告提交"
+                    android:textColor="@color/widget_preview_ink"
+                    android:textSize="12.5sp" />
+
+                <RelativeLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_alignBottom="@id/widget_prev_wide_m0"
+                        android:layout_alignEnd="@id/widget_prev_wide_m0"
+                        android:layout_alignStart="@id/widget_prev_wide_m0"
+                        android:layout_alignTop="@id/widget_prev_wide_m0"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_shape_pill"
+                        android:tint="@color/widget_preview_coral_bg"
+                        android:tintMode="src_in" />
+
+                    <TextView
+                        android:id="@+id/widget_prev_wide_m0"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:paddingBottom="2dp"
+                        android:paddingEnd="6dp"
+                        android:paddingStart="6dp"
+                        android:paddingTop="2dp"
+                        android:text="逾期 · 昨日"
+                        android:textColor="@color/widget_preview_coral"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+                </RelativeLayout>
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="0.5dp"
+                android:layout_marginStart="26dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_shape_bar_v"
+                android:tint="@color/widget_preview_divider"
+                android:tintMode="src_in" />
+
+            <!-- Row 2: Today -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="@dimen/widget_check_icon_size"
+                    android:layout_height="@dimen/widget_check_icon_size"
+                    android:layout_marginEnd="9dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_ic_check_ring"
+                    android:tint="@color/widget_preview_check_ring" />
+
+                <ImageView
+                    android:layout_width="3dp"
+                    android:layout_height="11dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_shape_bar_v"
+                    android:tint="@color/widget_preview_tag_lecture" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="AI 前沿学术讲座"
+                    android:textColor="@color/widget_preview_ink"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="今天 14:30"
+                    android:textColor="@color/widget_accent_default"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="0.5dp"
+                android:layout_marginStart="26dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_shape_bar_v"
+                android:tint="@color/widget_preview_divider"
+                android:tintMode="src_in" />
+
+            <!-- Row 3: Tomorrow -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="@dimen/widget_check_icon_size"
+                    android:layout_height="@dimen/widget_check_icon_size"
+                    android:layout_marginEnd="9dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_ic_check_ring"
+                    android:tint="@color/widget_preview_check_ring" />
+
+                <ImageView
+                    android:layout_width="3dp"
+                    android:layout_height="11dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_shape_bar_v"
+                    android:tint="@color/widget_preview_tag_contest" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="创新创业大赛报名截止"
+                    android:textColor="@color/widget_preview_ink"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="明天 18:00"
+                    android:textColor="@color/widget_preview_muted"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

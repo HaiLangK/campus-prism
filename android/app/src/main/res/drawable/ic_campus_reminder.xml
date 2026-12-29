@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Android tints the alpha mask. The full-colour launcher background
+         would turn the notification icon into a solid square. -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2 L22,7.5 L22,9 H2 V7.5 Z M4.5,10.5 H7 V15 H4.5 Z M17,10.5 H19.5 V15 H17 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M6.5,17.8 L10,21 L17.5,13" />
+</vector>

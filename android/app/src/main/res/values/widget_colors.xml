@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_accent_default">#FF397BFF</color>
+    <color name="widget_preview_bg_start">#F0FFFFFF</color>
+    <color name="widget_preview_bg_end">#E8EEF5FF</color>
+    <color name="widget_preview_stroke">#C4FFFFFF</color>
+    <color name="widget_preview_panel">#10172A45</color>
+    <color name="widget_preview_divider">#16172A45</color>
+    <color name="widget_preview_ink">#FF111827</color>
+    <color name="widget_preview_secondary">#FF526075</color>
+    <color name="widget_preview_muted">#FF7B889B</color>
+    <color name="widget_preview_track">#1C397BFF</color>
+    <color name="widget_preview_add_bg">#1E397BFF</color>
+    <color name="widget_preview_coral">#FFDF3E42</color>
+    <color name="widget_preview_coral_bg">#1EDF3E42</color>
+    <color name="widget_preview_emerald">#FF0F9D6E</color>
+    <color name="widget_preview_check_ring">#FF94A3B8</color>
+    <color name="widget_preview_on_accent">#FFFFFFFF</color>
+    <color name="widget_preview_tag_notice">#FF008869</color>
+    <color name="widget_preview_tag_lecture">#FF5754CC</color>
+    <color name="widget_preview_tag_exam">#FFD8503C</color>
+    <color name="widget_preview_tag_contest">#FFB06A0C</color>
+</resources>

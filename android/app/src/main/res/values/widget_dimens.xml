@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_corner_radius">24dp</dimen>
+    <dimen name="widget_panel_radius">14dp</dimen>
+    <dimen name="widget_day_radius">11dp</dimen>
+    <dimen name="widget_pill_radius">999dp</dimen>
+    <dimen name="widget_pad_small">12dp</dimen>
+    <dimen name="widget_pad_wide_h">13dp</dimen>
+    <dimen name="widget_pad_wide_v">10dp</dimen>
+    <dimen name="widget_pad_large_h">14dp</dimen>
+    <dimen name="widget_pad_large_v">11dp</dimen>
+    <dimen name="widget_add_btn_size">28dp</dimen>
+    <dimen name="widget_check_hit_w">26dp</dimen>
+    <dimen name="widget_check_icon_size">17dp</dimen>
+    <dimen name="widget_progress_height">5dp</dimen>
+</resources>
