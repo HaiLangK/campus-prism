@@ -27,7 +27,70 @@ int compareRelease(String tag) {
   return 0;
 }
 
+class ReleaseInfo {
+  const ReleaseInfo(this.tag, this.digest);
+  final String tag;
+  final String? digest;
+  factory ReleaseInfo.parse(Data json) {
+    final tag = json['tag_name'];
+    if (tag is! String ||
+        !RegExp(r'^v[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}(-R[0-9]{1,5})?$')
+            .hasMatch(tag))
+      throw const FormatException('无法识别发布版本，请查看发布页');
+    String? digest;
+    final assets = json['assets'];
+    if (assets is List) {
+      final expected = 'CampusPrism-${tag.substring(1)}-share.apk';
+      for (final asset in assets.whereType<Map>()) {
+        if (asset['name'] != expected) continue;
+        final value = asset['digest'];
+        if (value is String && RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(value))
+          digest = value.substring(7);
+      }
+    }
+    return ReleaseInfo(tag, digest);
+  }
+  bool? matches(Data? candidate) {
+    if (candidate == null ||
+        candidate['shareable'] != true ||
+        digest == null ||
+        tag != 'v${candidate['version']}')
+      return null;
+    return candidate['digest'] == digest;
+  }
+}
+
 extension Release95 on _Home {
+  void checkRelease() => run(() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 7);
+    final route = _routeStack.last;
+    try {
+      final info = await (() async {
+        final req = await client.getUrl(
+          Uri.https(
+            'api.github.com',
+            '/repos/HaiLangK/campus-prism/releases/latest',
+          ),
+        );
+        req.headers.set('User-Agent', 'CampusPrism-Android');
+        final res = await req.close();
+        if (res.statusCode != 200)
+          throw const FormatException('暂时无法读取版本，请尝试打开发布页或选择本地安装包');
+        return ReleaseInfo.parse(
+          jsonDecode(await res.transform(utf8.decoder).join()) as Data,
+        );
+      })().timeout(const Duration(seconds: 15));
+      if (mounted && _routeStack.lastOrNull == route)
+        refresh(() => latestRelease = info);
+    } on TimeoutException {
+      throw const FormatException('检查超时，可打开发布页或选择本地安装包');
+    } on SocketException {
+      throw const FormatException('无法连接 GitHub，请检查网络或选择本地安装包');
+    } finally {
+      client.close(force: true);
+    }
+  });
+
   void suggestEnd() {
     if (!rangeMode || endEdited || value('time').isEmpty) return;
     final ms = _tryParseDateTimeMillis(value('date'), value('time'));
@@ -135,7 +198,9 @@ extension Release95 on _Home {
 
   void finishPackage(bool install) => run(() async {
     final candidate = updatePreview;
-    if (candidate == null) return;
+    if (candidate == null ||
+        (install && latestRelease?.matches(candidate) == false))
+      return;
     try {
       await native(
         install ? 'installUpdate' : 'discardUpdate',
@@ -151,18 +216,27 @@ extension Release95 on _Home {
   List<Widget> releaseBody() {
     final preview = updatePreview;
     final localShare = config['canShareApk'] == true;
+    final latest = latestRelease;
+    final matched = latest?.matches(preview);
     final edition = localShare ? '分享版' : '自用版';
     return [
       info95(
         '校园待办 Prism · 0.9.6 R2',
-        '当前为$edition。发布页位于私有仓库，请在浏览器中登录有权限的 GitHub 账号。应用不会读取你的登录凭据。',
+        '当前为$edition。手动检查时仅向 GitHub 查询发布信息，不上传待办。',
         [
+          if (latest != null)
+            feedbackBanner(
+              compareRelease(latest.tag) > 0
+                  ? '发现新版 ${latest.tag}，请前往发布页下载分享版 APK'
+                  : '当前版本已是最新 · GitHub ${latest.tag}',
+              accent: blue,
+            ),
+          action('检查更新', checkRelease, primary: true, enabled: !busy),
           action(
             '查看最新版本',
             () => run(() async {
               await native('openLatest');
             }),
-            primary: true,
             enabled: !busy,
           ),
           action(
@@ -194,11 +268,16 @@ extension Release95 on _Home {
                 accent: amber,
               ),
             txt('SHA-256  ${preview['digest']}', 12, color: muted),
+            if (matched != null)
+              feedbackBanner(
+                matched ? '与 GitHub 发布的分享版摘要一致' : '与 GitHub 发布的分享版摘要不符，请重新下载',
+                accent: matched ? green : coral,
+              ),
             action(
               '继续系统安装',
               () => finishPackage(true),
               primary: true,
-              enabled: !busy,
+              enabled: !busy && matched != false,
             ),
             action('取消更新', () => finishPackage(false), enabled: !busy),
           ],
@@ -207,7 +286,7 @@ extension Release95 on _Home {
         action(
           '分享应用介绍',
           () => shareText(
-            '校园待办 Prism · 记录课程活动和作业期限，支持本地通知提炼、重复待办和多次提醒。请向分享人索取分享版 APK。',
+            '校园待办 Prism · 记录课程活动和作业期限，支持本地通知提炼、重复待办和多次提醒。下载分享版 APK：\nhttps://github.com/HaiLangK/campus-prism/releases/latest',
           ),
         ),
         if (config['canShareApk'] == true)

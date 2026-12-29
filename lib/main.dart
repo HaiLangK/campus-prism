@@ -206,6 +206,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   bool showArchive = false;
   int page = 0, day = 0, todoView = 0, inboxFilter = 0;
   Data? updatePreview;
+  ReleaseInfo? latestRelease;
   int? previewIndex;
   bool hide = false,
       busy = false,

@@ -11,6 +11,22 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(bridge, null));
 
+  test('只比对同版分享包，摘要不符时阻止安装', () {
+    final digest = 'a' * 64;
+    final info = ReleaseInfo.parse({
+      'tag_name': 'v0.9.7',
+      'assets': [
+        {'name': 'CampusPrism-0.9.7-share.apk', 'digest': 'sha256:$digest'},
+      ],
+    });
+    final local = {'version': '0.9.7', 'shareable': true, 'digest': digest};
+    expect(info.matches(local), isTrue);
+    expect(info.matches({...local, 'digest': 'b' * 64}), isFalse);
+    expect(info.matches({...local, 'version': '0.9.8'}), isNull);
+    expect(info.matches({...local, 'shareable': false}), isNull);
+    expect(ReleaseInfo.parse({'tag_name': 'v0.9.6-R2'}).digest, isNull);
+    expect(() => ReleaseInfo.parse({'tag_name': 'bad'}), throwsFormatException);
+  });
   test('时段开始、结束和逾期边界', () {
     final begin = DateTime(2026, 12, 31, 23, 30), end = DateTime(2027, 1, 1, 1);
     final data = {
