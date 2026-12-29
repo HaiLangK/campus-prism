@@ -13,28 +13,38 @@ import kotlin.math.abs
 
 internal object NoticePlan {
     private val extraCancel = Regex(
-        """取消(?:了)?(?:本次|原定|原计划|今天|今日|明天|明日|本周|下周|这周|今晚|明晚)?(?:活动|讲座|考试|会议|答辩|安排|通知|报名|提交|实践|作业|班会|课程|比赛|宣讲|排练|集合|测验|实验|面试)|""" +
-            """(?:本次|原定|原计划|今天|今日|明天|明日|本周|下周|这周|今晚|明晚)?(?:活动|讲座|考试|会议|答辩|安排|报名|提交|实践|作业|班会|课程|比赛|宣讲|排练|集合|测验|实验|面试|开会|通知)(?:现|已|已经|临时|正式|因故|统一|暂时|全部|均)?取消(?:了)?|""" +
+        """取消(?:了)?(?:本次|原定|原计划|今天|今日|明天|明日|本周|下周|这周|今晚|明晚)?(?:活动|讲座|考试|会议|答辩|安排|通知|报名|提交|实践|作业|班会|课程|比赛|宣讲|排练|集合|测验|实验|面试|听写|体测|体检|晚点名|团日|组会|例会|大扫除|查寝)|""" +
+            """(?:本次|原定|原计划|今天|今日|明天|明日|本周|下周|这周|今晚|明晚)?(?:活动|讲座|考试|会议|答辩|安排|报名|提交|实践|作业|班会|课程|比赛|宣讲|排练|集合|测验|实验|面试|开会|通知|听写|体测|体检|晚点名|团日|组会|例会|大扫除|查寝)(?:现|已|已经|临时|正式|因故|统一|暂时|全部|均)?取消(?:了)?|""" +
             """(?:已|已经|临时|因故|正式|全部|统一)取消(?:了)?|""" +
             """(?:^|[，,。；;！!\s])取消了(?=[，,。；;！!\s]|$)|""" +
             """不再(?:举行|开展|举办|召开|进行|安排|开会|上课|提交|考试)|""" +
-            """(?:活动|讲座|考试|会议|答辩|安排|通知|实践|报名|提交|班会|课程|比赛|宣讲|作业)(?:作废|停办|停开|不开了|不用开了|不举行了|不举办了|不开展了|不召开了|不用去了|不用交了|不用提交了)|""" +
-            """(?:今天|今日|明天|明日|本周|下周|今晚|明晚|这次|本次)?(?:不开(?:会|班会|课)|不举行了?|不举办了?|不召开了?|不考了|不用去了|不用开了|不用交了|不用提交了)|""" +
+            """(?:活动|讲座|考试|会议|答辩|安排|通知|实践|报名|提交|班会|课程|比赛|宣讲|作业|听写|体测|体检|晚点名|团日)(?:作废|停办|停开|停课|不开了|不用开了|不举行了|不举办了|不开展了|不召开了|不用去了|不用交了|不用提交了|不交了|不用上了)|""" +
+            """(?:今天|今日|明天|明日|本周|下周|今晚|明晚|这次|本次)?(?:不开(?:会|班会|课)|不举行了?|不举办了?|不召开了?|不考了|不用去了|不用开了|不用交了|不用提交了|不用上了)|""" +
             """暂(?:停|缓)(?:举办|举行|开展|召开|一次)"""
     )
     private val extraChange = Regex(
         """(?:改期|改时间|改地点|换教室|换地点|换场地)(?:至|到|为|成|在)?|""" +
             """(?:改成|换成|调成|挪成|移成|变更为|变更成|变更到|变更至|调整成|调整到|改为|改到|改至|改在|换到|换至|换在|挪到|挪至|调到|调至|移到|移至)|""" +
-            """(?:延期|延后|顺延|推延|延迟|延长|推迟)(?:至|到|为|成|举行)?|""" +
+            """(?:延期|延后|后延|顺延|推延|延迟|延长|推迟)(?:至|到|为|成|举行)?|""" +
             """提前(?:至|到(?!场|达|校|位)|为|成|举行)|""" +
             """提前(?=\s*(?:半个?小时|(?:[一二两三四五六七八九十]|\d{1,2})\s*(?:个?小时|分钟|分|天|日)))|""" +
             """(?:截止时间|截止日期|活动时间|会议时间|上课时间|时间|日期|地点|场地|教室|材料要求)(?:变更|调整|更新|变动|修改)(?:为|至|到|成)?"""
     )
-    private val conditionalPrefix = Regex("""(?:如有|若有|如遇|若遇|如发生|若发生|如需|如要|如果|若|倘若|万一|是否|可能会|或将)$""")
-    private val negationPrefix = Regex("""(?:不要|不会|并未|没有|尚未|切勿|请勿|勿|别|不|未)$""")
-    private val selfOptOutPrefix = Regex("""(?:如需|想要|需要|可以|可|申请|自行)$""")
-    private val nonScheduleRenamePrefix = Regex("""(?:文件名|文件命名|文档名|命名|格式|后缀|名称|头像|昵称|备注|群昵称|群名片)(?:统一)?$""")
-    private val earlyArrivalAfter = Regex("""^\s*(?:半个?小时|(?:[一二两三四五六七八九十]|\d{1,2})\s*(?:个?小时|分钟|分|天|日))\s*(?:到场|到达|入场|进场|签到|候场|就座|到校|出发|集合|准备|联系|告知|说明|申请|请假|交|提交|完成|报到|到教室|到会场|到报告厅|来|去)""")
+    private val conditionalPrefix = Regex("""(?:如有|若有|如遇|若遇|如发生|若发生|如需|如要|如果|若|倘若|万一|一旦|是否|可能会|可能|或许|也许|或将)$""")
+    private val conditionalClausePrefix = Regex("""(?:如果|若|倘若|万一|一旦|如有|若有|如遇|若遇)[^，,。；;！!？?\n]{0,14}(?:就|便|会|将|则|可能|或许|需|要|也)?$""")
+    private val conditionalAfter = Regex("""^\s*(?:的话|时(?!间|刻|段)|另行通知|再通知|再告知|会通知)""")
+    private val negationPrefix = Regex(
+        """(?:不要|不会|并未|没有|并没有|尚未|切勿|请勿|勿|别|不|未|不得|不可|不能|禁止|严禁|并非|绝不|暂无|无需|不必|不用|无法|不支持)(?:随意|擅自|轻易|随便|自行|再|都|也|仍|还)?$"""
+    )
+    private val negationClausePrefix = Regex(
+        """(?:不会|并未|没有|并没有|不要|切勿|请勿|不得|不可|不能|禁止|严禁|并非|绝不)(?:因为|因|由于|随意|擅自|轻易|随便|自行|再|被|而)[^，,。；;！!？?\n]{0,10}$"""
+    )
+    private val questionClausePrefix = Regex("""(?:请问|想问|问一下|问下|是不是|会不会|有没有|是否|难道)[^，,。；;！!？?\n]{0,14}$""")
+    private val questionAfter = Regex("""^\s*[^，,。；;！!？?\n]{0,10}(?:吗|嘛|么|呢)?\s*[?？]""")
+    private val selfOptOutPrefix = Regex("""(?:如需|想要|需要|可以|可|申请|自行|已)$""")
+    private val negatedCancelInline = Regex("""(?:不|未|无|免|没|非)取消""")
+    private val nonScheduleRenamePrefix = Regex("""(?:文件名|文件命名|文档名|文件格式|提交格式|文档格式|压缩包名|命名|格式|后缀|名称|标题|密码|头像|昵称|备注|群昵称|群名片|群名)(?:统一|都)?$""")
+    private val earlyArrivalAfter = Regex("""^\s*(?:半个?小时|(?:[一二两三四五六七八九十]|\d{1,2})\s*(?:个?小时|分钟|分|天|日))\s*(?:到场|到达|入场|进场|签到|候场|就座|到校|出发|集合|准备|联系|告知|说明|申请|请假|交|提交|完成|报到|到教室|到会场|到报告厅|来|去|占位|登录|进入|上线)""")
 
     private val result = Regex("""(?:结果|名单|成绩)(?:已出|出炉|公示|公布|已发布|已公布)|结果公告|获奖公示|立项公示""")
     private val action = Regex("""报名|提交|参加|填写|上传|缴费|报送|签到|上交|交回|完成|举行|考试|答辩|集合|申报|面试|开会|讲座|开幕|汇报|领取|截止""")
@@ -115,13 +125,27 @@ internal object NoticePlan {
         }
 
     private fun isValidCue(raw: String, range: IntRange, value: String, isCancel: Boolean): Boolean {
-        val before = raw.substring((range.first - 10).coerceAtLeast(0), range.first).trimEnd()
-        if (conditionalPrefix.containsMatchIn(before)) return false
-        if (negationPrefix.containsMatchIn(before)) return false
-        if (isCancel && value.contains("取消报名") && selfOptOutPrefix.containsMatchIn(before)) return false
+        val before = raw.substring((range.first - 14).coerceAtLeast(0), range.first).trimEnd()
+        val clauseBefore = before.substringAfterLast('\n')
+            .substringAfterLast('。')
+            .substringAfterLast('！')
+            .substringAfterLast('!')
+            .substringAfterLast('？')
+            .substringAfterLast('?')
+            .substringAfterLast('；')
+            .substringAfterLast(';')
+            .substringAfterLast('，')
+            .substringAfterLast(',')
+            .trimEnd()
+        val after = raw.substring((range.last + 1).coerceAtMost(raw.length))
+        if (isCancel && negatedCancelInline.containsMatchIn(value)) return false
+        if (conditionalPrefix.containsMatchIn(before) || conditionalClausePrefix.containsMatchIn(clauseBefore)) return false
+        if (conditionalAfter.containsMatchIn(after)) return false
+        if (negationPrefix.containsMatchIn(before) || negationClausePrefix.containsMatchIn(clauseBefore)) return false
+        if (questionClausePrefix.containsMatchIn(clauseBefore) || questionAfter.containsMatchIn(after)) return false
+        if (isCancel && (value.contains("取消报名") || value.contains("取消预约")) && selfOptOutPrefix.containsMatchIn(before)) return false
         if (!isCancel && value in setOf("改成", "改为", "换成") && nonScheduleRenamePrefix.containsMatchIn(before)) return false
         if (!isCancel && value == "提前") {
-            val after = raw.substring((range.last + 1).coerceAtMost(raw.length))
             if (earlyArrivalAfter.containsMatchIn(after)) return false
         }
         return true
