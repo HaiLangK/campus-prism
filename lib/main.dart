@@ -32,6 +32,7 @@ part 'widgets_page.dart';
 part 'schedule_picker.dart';
 part 'task_options.dart';
 part 'schedule_tools.dart';
+part 'trash_backup.dart';
 
 void main() => runApp(const Preview());
 
@@ -236,6 +237,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   Future<void> _syncTail = Future.value();
   Task? opened;
   List<Task> tasks = [];
+  List<Task> trash = [];
   List<String> draftKeywords = [];
   final ValueNotifier<int> uiRev = ValueNotifier<int>(0);
   late final PageController pageController = PageController(initialPage: page);
@@ -361,6 +363,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               if (t.id != (removed ?? changed['id'])) t,
           ]
         : tasks;
+    final nextTrash = data['trash'] is List
+        ? _parseTrash(data['trash'] as List)
+        : data['items'] is List
+        ? const <Task>[]
+        : trash;
     if (!identical(nextTasks, tasks)) reconcileForwards(nextTasks);
     Task? refreshedOpened = opened;
     final openId = (data['openTaskId'] ?? '').toString();
@@ -396,6 +403,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         undoLabel = '';
       }
       tasks = nextTasks;
+      trash = nextTrash;
       if (selectedIds.isNotEmpty) {
         final valid = nextTasks
             .where(
@@ -917,6 +925,70 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   });
 
+  List<Task> _parseTrash(List raw) {
+    final list = <Task>[
+      for (final item in raw)
+        if (item is Map) Task(Map<String, dynamic>.from(item)),
+    ];
+    list.sort((a, b) {
+      final cmp = b.deletedAt.compareTo(a.deletedAt);
+      if (cmp != 0) return cmp;
+      return a.id.compareTo(b.id);
+    });
+    return list;
+  }
+
+  void openTrash() {
+    refresh(() {
+      error = '';
+      notice = '';
+    });
+    pushSecondary('trash');
+    reload();
+  }
+
+  void restoreTrashItem(Task t) => run(() async {
+    await sync('trashRestore', t.id);
+    final label = t.name.trim().isEmpty ? '未命名事项' : t.name.trim();
+    refresh(() => _bindFeedback(nextNotice: '已恢复「$label」'));
+  });
+
+  void purgeTrashItem(Task t) => run(() async {
+    await sync('trashPurge', t.id);
+    final label = t.name.trim().isEmpty ? '未命名事项' : t.name.trim();
+    refresh(() => _bindFeedback(nextNotice: '已永久删除「$label」'));
+  });
+
+  void clearTrash() => run(() async {
+    final count = trash.length;
+    await sync('trashClear');
+    refresh(
+      () => _bindFeedback(
+        nextNotice: count > 0 ? '已清空回收站（永久删除 $count 项）' : '回收站已清空',
+      ),
+    );
+  });
+
+  void exportBackup() => run(() async {
+    final res = await native('exportBackup');
+    if (res['ok'] != true) {
+      final err = (res['error'] ?? '').toString().trim();
+      if (err.isNotEmpty) {
+        refresh(() => _bindFeedback(nextError: err));
+      }
+      return;
+    }
+    final count = res['count'] is num ? (res['count'] as num).toInt() : 0;
+    final label = (res['label'] ?? res['name'] ?? '').toString().trim();
+    refresh(
+      () => _bindFeedback(
+        nextNotice: label.isNotEmpty
+            ? '已导出 $count 条记录至「$label」（明文 JSON，不含附图、设置、密钥与回收站）'
+            : '备份导出完成：共导出 $count 条记录（明文 JSON，不含附图、设置、密钥与回收站）',
+      ),
+    );
+  });
+
   void openImport() {
     importPreview = null;
     importPayload = '';
@@ -963,7 +1035,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   void previewPastedImport() => run(() async {
     final text = value('importJson');
     if (text.isEmpty) {
-      throw const FormatException('请先粘贴旧版 JSON 数据或选择备份文件');
+      throw const FormatException('请先粘贴备份 JSON 数据或选择备份文件');
     }
     final preview = await native('importPreview', text);
     refresh(() {
@@ -981,13 +1053,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       importPreview = res['preview'] is Map
           ? Map<String, dynamic>.from(res['preview'] as Map)
           : null;
-      importSourceLabel = (res['label'] ?? '旧版备份文件').toString();
+      importSourceLabel = (res['label'] ?? '备份文件').toString();
     });
   });
 
   void confirmImport() => run(() async {
     if (importPayload.isEmpty) {
-      throw const FormatException('请先解析或选择要导入的旧版数据');
+      throw const FormatException('请先解析或选择要导入的备份数据');
     }
     await sync('importCommit', importPayload);
     final report = config['importReport'] is Map
@@ -1003,7 +1075,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       importSourceLabel = '';
       _bindFeedback(
         nextNotice:
-            '导入完成：新增 $imported 条，跳过重复 $skipped 条${(invalid is int && invalid > 0) ? "，忽略无效 $invalid 条" : ""}',
+            '导入完成：新增 $imported 条，跳过重复 $skipped 条（未覆盖现有数据）${(invalid is int && invalid > 0) ? "，忽略无效 $invalid 条" : ""}',
       );
     });
   });

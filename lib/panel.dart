@@ -296,7 +296,7 @@ extension ActionsPanel on _Home {
     valueListenable: uiRev,
     builder: (ctx, _, _) => DefaultTextStyle(
       style: TextStyle(color: ink, fontSize: 15),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           18,
           6,
@@ -329,12 +329,14 @@ extension ActionsPanel on _Home {
             const SizedBox(height: 12),
             txt(
               (t.data['linked'] == true
-                      ? '将删除这条通知，已加入的独立任务会保留'
+                      ? '将把这条通知移入回收站，已加入的独立任务会保留'
                       : t.inbox
-                      ? '将删除这条通知和关联待办'
-                      : '将删除「${t.name}」') +
-                  (t.images.isNotEmpty ? '，并清理 ${t.images.length} 张本地附图' : '') +
-                  '，删除后无法恢复。',
+                      ? '将把这条通知和关联待办移入回收站'
+                      : '将把「${t.name}」移入回收站') +
+                  (t.images.isNotEmpty
+                      ? '（含 ${t.images.length} 张本地附图，彻底删除或到期后一并清理）'
+                      : '') +
+                  '。内容将在回收站保留 $trashRetentionDays 天，期间可在「设置 → 回收站」中恢复，逾期自动永久清理。',
               14,
               color: muted,
             ),
@@ -353,6 +355,7 @@ extension ActionsPanel on _Home {
                       popToRoot();
                     }),
                     danger: true,
+                    enabled: !busy,
                   ),
                 ),
               ],
@@ -990,7 +993,8 @@ extension ActionsPanel on _Home {
             'paste': pasteSources.isNotEmpty ? '合并与拆分提炼' : '粘贴通知',
             'group': 'QQ 群监听',
             'ai': 'AI 提炼设置',
-            'import': '导入旧版数据',
+            'import': '备份与恢复',
+            'trash': '回收站',
             'diag': '监听状态与故障排查',
             'reminders': '提醒自检',
             'theme': '主题',
@@ -1140,6 +1144,9 @@ extension ActionsPanel on _Home {
     }
     if (modal == 'widgets') {
       return buildWidgetsSecondaryBody(ctx);
+    }
+    if (modal == 'trash') {
+      return buildTrashSecondaryBody(ctx);
     }
     if (modal == 'arrange' && t != null) return arrangement(t);
     if (modal == 'detail' && t != null) {
@@ -2125,69 +2132,7 @@ extension ActionsPanel on _Home {
     }
 
     if (modal == 'import') {
-      return [
-        tile(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              action('选择旧版备份文件 (.json / .db)', pickImportFile),
-              const SizedBox(height: 14),
-              field(
-                'importJson',
-                '或粘贴旧版 JSON 数据',
-                lines: 6,
-                hint: '粘贴 items / todos / notices 结构的 JSON',
-              ),
-              action(
-                '解析并预览',
-                previewPastedImport,
-                primary: importPreview == null,
-              ),
-            ],
-          ),
-        ),
-        if (importPreview != null)
-          tile(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                txt(
-                  '${importSourceLabel.isEmpty ? "备份预览" : importSourceLabel}  ·  ${importPreview!["format"] ?? ""}',
-                  14,
-                  weight: 7,
-                  color: blue,
-                ),
-                const SizedBox(height: 6),
-                txt(
-                  '共识别 ${importPreview!["total"] ?? 0} 条：将新增 ${importPreview!["imported"] ?? 0} 条，跳过重复 ${importPreview!["skipped"] ?? 0} 条${((importPreview!["invalid"] as int?) ?? 0) > 0 ? "，忽略无效 ${importPreview!["invalid"]} 条" : ""}',
-                  14,
-                ),
-                if (importPreview!['samples'] is List &&
-                    (importPreview!['samples'] as List).isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  for (final s in (importPreview!['samples'] as List))
-                    if (s is Map)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: txt(
-                          '• ${s["name"] ?? ""}  [${s["tag"] ?? "事务通知"}]',
-                          13,
-                          color: muted,
-                        ),
-                      ),
-                ],
-                if (((importPreview!['imported'] as int?) ?? 0) > 0) ...[
-                  const SizedBox(height: 12),
-                  action(
-                    '确认导入 (${importPreview!["imported"]} 条)',
-                    confirmImport,
-                    primary: true,
-                  ),
-                ],
-              ],
-            ),
-          ),
-      ];
+      return buildBackupSecondaryBody(ctx);
     }
 
     return const [];
@@ -2706,8 +2651,14 @@ extension ActionsPanel on _Home {
             onTap: openWidgetsPage,
           ),
           _settingsNavRow(
+            rowKey: const ValueKey('settings_trash_row'),
+            label: '回收站',
+            value: trash.isEmpty ? '空' : '${trash.length} 项',
+            onTap: openTrash,
+          ),
+          _settingsNavRow(
             rowKey: const ValueKey('settings_import_row'),
-            label: '导入备份',
+            label: '备份与恢复',
             onTap: openImport,
           ),
         ],

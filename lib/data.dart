@@ -27,6 +27,32 @@ String formatClockMillis(int millis) {
   return '${dt.month}月${dt.day}日 ${hm(dt)}';
 }
 
+const int trashRetentionDays = 30;
+const int trashRetentionMillis =
+    trashRetentionDays * Duration.millisecondsPerDay;
+
+bool isTrashExpiringSoon(int deletedAtMs, {DateTime? now}) {
+  if (deletedAtMs <= 0) return false;
+  final ref = now ?? DateTime.now();
+  final remainingMs =
+      deletedAtMs + trashRetentionMillis - ref.millisecondsSinceEpoch;
+  return remainingMs <= 3 * Duration.millisecondsPerDay;
+}
+
+String trashExpiryLabel(int deletedAtMs, {DateTime? now}) {
+  if (deletedAtMs <= 0) return '保留 $trashRetentionDays 天后自动清理';
+  final ref = now ?? DateTime.now();
+  final expireAtMs = deletedAtMs + trashRetentionMillis;
+  final remainingMs = expireAtMs - ref.millisecondsSinceEpoch;
+  final expireDate = formatDateTimeShort(expireAtMs, now: ref);
+  if (remainingMs <= 0) return '即将自动清理（$expireDate 到期）';
+  if (remainingMs < Duration.millisecondsPerDay) {
+    return '不足 1 天（$expireDate 到期）';
+  }
+  final remainingDays = (remainingMs / Duration.millisecondsPerDay).ceil();
+  return '剩余 $remainingDays 天（$expireDate 到期）';
+}
+
 String reminderLeadLabel(int? minutes) => switch (minutes) {
   null => '跟随默认',
   -1 => '不提醒',
@@ -101,6 +127,9 @@ class Task {
   bool get done => data['done'] == true;
   bool get active => data['active'] == true;
   bool get inbox => data['inbox'] == true;
+  int get deletedAt => data['deletedAt'] is num
+      ? (data['deletedAt'] as num).toInt()
+      : 0;
   List<String> get images {
     final list = data['images'];
     if (list is! List) return const [];
