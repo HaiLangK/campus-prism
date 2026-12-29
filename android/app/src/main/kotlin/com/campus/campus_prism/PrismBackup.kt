@@ -71,8 +71,15 @@ internal object PrismBackup {
         val seenIds = HashSet<String>(items.size)
         for (rawItem in items) {
             val id = (rawItem.opt("id") as? String)?.trim().orEmpty()
-            if (id.isEmpty() || id in trashIds || !seenIds.add(id)) continue
-            val clean = sanitizeForExport(rawItem) ?: continue
+            require(id.isNotEmpty() && seenIds.add(id)) { "存在缺失或重复编号，未生成备份" }
+            val clean = requireNotNull(sanitizeForExport(rawItem)) { "发现无法导出的记录，请检查待办名称和时间" }
+            require(sanitizeForImport(clean, System.currentTimeMillis()) != null) { "记录未通过恢复检查，未生成备份" }
+            for (field in listOf("subtasks", "timeline", "steps", "aiSteps", "changes")) {
+                val size = rawItem.optJSONArray(field)?.length() ?: 0
+                require(size == (clean.optJSONArray(field)?.length() ?: 0)) {
+                    "记录中的明细不完整，未生成有缺失的备份"
+                }
+            }
             exported.put(clean)
             if (exported.length() > MAX_ITEMS) {
                 throw IllegalArgumentException("备份记录数超过 $MAX_ITEMS 条上限")
@@ -92,13 +99,14 @@ internal object PrismBackup {
 
     fun matches(raw: String): Boolean {
         if (raw.isEmpty()) return false
+        require(!utf8ExceedsLimit(raw)) { "文件超过 16 MB 限制" }
         val prefix = raw.take(512).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
         if (!prefix.startsWith("{")) return false
         if (utf8ExceedsLimit(raw)) {
             return OVERSIZED_HEADER_RE.containsMatchIn(prefix) ||
                 OVERSIZED_HEADER_RE.containsMatchIn(raw.takeLast(512))
         }
-        val root = parseRootObjectOrNull(raw) ?: return false
+        val root = parseRootObjectOrNull(raw) ?: return OVERSIZED_HEADER_RE.containsMatchIn(prefix)
         return (root.opt("format") as? String) == FORMAT
     }
 
@@ -113,10 +121,10 @@ internal object PrismBackup {
         val envelope = parseEnvelope(raw)
         val database = Store.db(c)
         val report: JSONObject
+        val trashIds = TrashStore.ids(c)
         database.beginTransaction()
         try {
             val existingIds = loadExistingIds(database)
-            val trashIds = TrashStore.ids(c)
             val plan = buildPlan(envelope, existingIds, trashIds)
             for (record in plan.records) {
                 database.execSQL(
@@ -246,12 +254,23 @@ internal object PrismBackup {
             }
             records.add(clean)
         }
+        require(invalid == 0) { "备份中有 $invalid 条记录损坏，已取消整批导入" }
         return BackupPlan(
             total = total,
             records = records,
             skipped = skipped,
             invalid = invalid
         )
+    }
+
+    private fun String.checkedText(limit: Int): String {
+        require(length <= limit) { "备份中有字段超过 $limit 字符，未截断或导出，请先缩短内容" }
+        return this
+    }
+
+    private fun Int.checkedCount(limit: Int): Int {
+        require(this <= limit) { "记录中的明细超过 $limit 项，未生成不完整备份" }
+        return this
     }
 
     private fun sanitizeForExport(src: JSONObject): JSONObject? {
@@ -263,8 +282,8 @@ internal object PrismBackup {
         val inbox = (src.opt("inbox") as? Boolean) ?: false
         if (!active && !inbox) return null
 
-        val name = ((src.opt("name") as? String) ?: "").take(500)
-        val rawText = ((src.opt("raw") as? String) ?: "").take(32000)
+        val name = ((src.opt("name") as? String) ?: "").checkedText(500)
+        val rawText = ((src.opt("raw") as? String) ?: "").checkedText(32000)
         if (active && name.isBlank()) return null
         if (name.isBlank() && rawText.isBlank()) return null
 
@@ -319,9 +338,9 @@ internal object PrismBackup {
         // Subtasks
         (src.opt("subtasks") as? JSONArray)?.let { arr ->
             val cleanSubs = JSONArray()
-            for (i in 0 until arr.length().coerceAtMost(MAX_SUBTASKS)) {
+            for (i in 0 until arr.length().checkedCount(MAX_SUBTASKS)) {
                 val sub = arr.opt(i) as? JSONObject ?: continue
-                val title = (sub.opt("title") as? String)?.trim().orEmpty().take(300)
+                val title = (sub.opt("title") as? String)?.trim().orEmpty().checkedText(300)
                 if (title.isEmpty()) continue
                 val done = (sub.opt("done") as? Boolean) ?: false
                 cleanSubs.put(JSONObject().put("title", title).put("done", done))
@@ -372,13 +391,13 @@ internal object PrismBackup {
 
         (src.opt("timeline") as? JSONArray)?.let { arr ->
             val cleanTimeline = JSONArray()
-            for (i in 0 until arr.length().coerceAtMost(MAX_TIMELINE)) {
+            for (i in 0 until arr.length().checkedCount(MAX_TIMELINE)) {
                 val entry = arr.opt(i) as? JSONObject ?: continue
                 val received = exactLongOrNull(entry.opt("received")) ?: continue
                 if (received !in 0L..MAX_TIMESTAMP) continue
                 val cleanEntry = JSONObject()
-                    .put("sender", ((entry.opt("sender") as? String) ?: "").take(200))
-                    .put("body", ((entry.opt("body") as? String) ?: "").take(32000))
+                    .put("sender", ((entry.opt("sender") as? String) ?: "").checkedText(200))
+                    .put("body", ((entry.opt("body") as? String) ?: "").checkedText(32000))
                     .put("received", received)
                 if ((entry.opt("legacy") as? Boolean) == true) cleanEntry.put("legacy", true)
                 cleanTimeline.put(cleanEntry)
@@ -388,7 +407,7 @@ internal object PrismBackup {
 
         (src.opt("steps") as? JSONArray)?.let { arr ->
             val cleanSteps = JSONArray()
-            for (i in 0 until arr.length().coerceAtMost(MAX_STEPS)) {
+            for (i in 0 until arr.length().checkedCount(MAX_STEPS)) {
                 val step = arr.opt(i) as? JSONObject ?: continue
                 sanitizeStepForExport(step)?.let(cleanSteps::put)
             }
@@ -397,7 +416,7 @@ internal object PrismBackup {
 
         (src.opt("aiSteps") as? JSONArray)?.let { arr ->
             val cleanAiSteps = JSONArray()
-            for (i in 0 until arr.length().coerceAtMost(MAX_STEPS)) {
+            for (i in 0 until arr.length().checkedCount(MAX_STEPS)) {
                 val step = arr.opt(i) as? JSONObject ?: continue
                 sanitizeAiStepForExport(step)?.let(cleanAiSteps::put)
             }
@@ -410,7 +429,7 @@ internal object PrismBackup {
 
         (src.opt("changes") as? JSONArray)?.let { arr ->
             val cleanChanges = JSONArray()
-            for (i in 0 until arr.length().coerceAtMost(MAX_CHANGES)) {
+            for (i in 0 until arr.length().checkedCount(MAX_CHANGES)) {
                 val ch = arr.opt(i) as? JSONObject ?: continue
                 sanitizeChangeForExport(ch)?.let(cleanChanges::put)
             }
@@ -583,7 +602,7 @@ internal object PrismBackup {
     // ---- Export helpers ----
 
     private fun putExportString(out: JSONObject, src: JSONObject, key: String, maxLen: Int) {
-        val v = (src.opt(key) as? String)?.take(maxLen) ?: return
+        val v = (src.opt(key) as? String)?.checkedText(maxLen) ?: return
         if (v.isNotEmpty()) out.put(key, v)
     }
 
@@ -608,7 +627,7 @@ internal object PrismBackup {
 
     private fun sanitizeStepForExport(step: JSONObject): JSONObject? {
         val id = (step.opt("id") as? String)?.trim().orEmpty()
-        val name = (step.opt("name") as? String)?.trim().orEmpty().take(500)
+        val name = (step.opt("name") as? String)?.trim().orEmpty().checkedText(500)
         val at = exactLongOrNull(step.opt("at")) ?: return null
         if (!isValidId(id) || name.isEmpty() || at !in 0L..MAX_TIMESTAMP) return null
         val out = JSONObject()
@@ -633,8 +652,8 @@ internal object PrismBackup {
     }
 
     private fun sanitizeAiStepForExport(step: JSONObject): JSONObject? {
-        val name = (step.opt("name") as? String)?.trim().orEmpty().take(500)
-        val rawText = (step.opt("raw") as? String)?.trim().orEmpty().take(4000)
+        val name = (step.opt("name") as? String)?.trim().orEmpty().checkedText(500)
+        val rawText = (step.opt("raw") as? String)?.trim().orEmpty().checkedText(4000)
         val at = exactLongOrNull(step.opt("at")) ?: return null
         if (name.isEmpty() || rawText.isEmpty() || at !in 1L..MAX_TIMESTAMP) return null
         val out = JSONObject()

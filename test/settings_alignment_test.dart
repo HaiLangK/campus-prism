@@ -56,7 +56,7 @@ void main() {
   };
 
   for (final dark in [false, true]) {
-    testWidgets('设置页简约无冗余小字、放大类别字体、加粗分割线、对齐与 0.9.4 R2 版本 (dark=$dark)', (t) async {
+    testWidgets('设置页简约无冗余小字、放大类别字体、加粗分割线、对齐与 0.9.4 R3 版本 (dark=$dark)', (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(390, 900);
       addTearDown(() {
@@ -122,11 +122,11 @@ void main() {
         expect(find.text(text), findsNothing, reason: 'stale subtitle: $text');
       }
 
-      // Visible version is 0.9.4 R2 and shown once (no duplicate version text).
-      expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.4 R2'), findsOneWidget);
-      expect(find.textContaining('0.9.4 R2'), findsOneWidget);
+      // Visible version is 0.9.4 R3 and shown once (no duplicate version text).
+      expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.4 R3'), findsOneWidget);
+      expect(find.textContaining('0.9.4 R3'), findsOneWidget);
       expect(find.textContaining('0.9.1'), findsNothing);
-      expect(find.text('Prism 0.9.4 R2'), findsNothing);
+      expect(find.text('Prism 0.9.4 R3'), findsNothing);
 
       final headerLeft = t.getTopLeft(find.text(groupHeaders.first)).dx;
       for (final heading in groupHeaders) {
@@ -152,7 +152,7 @@ void main() {
         '主题',
         '桌面小组件',
         'AI 提炼',
-        '导入备份',
+        '备份与恢复',
       ];
       for (final label in leftAlignedLabels) {
         final dx = t.getTopLeft(find.text(label)).dx;
@@ -325,7 +325,7 @@ void main() {
       // Important dynamic states and version footer remain intact.
       expect(find.text('通知已关闭'), findsOneWidget);
       expect(find.text('自动 AI：智能辅助 · 今日 4/20 次'), findsOneWidget);
-      expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.4 R2'), findsOneWidget);
+      expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.4 R3'), findsOneWidget);
 
       // Verify all rows remain strictly within 320dp viewport width.
       const rowKeys = [
@@ -591,9 +591,9 @@ void main() {
     // Legacy import entry remains reachable.
     await t.drag(find.byType(CustomScrollView).last, const Offset(0, -340));
     await t.pumpAndSettle();
-    await t.tap(find.text('导入备份').last);
+    await t.tap(find.text('备份与恢复').last);
     await t.pumpAndSettle();
-    expect(find.text('导入旧版数据'), findsOneWidget);
+    expect(find.text('备份与恢复'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

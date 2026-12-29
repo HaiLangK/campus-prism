@@ -44,6 +44,43 @@ public class InboxTest extends Instrumentation {
         save(j);
         check(get(id)!=null && alarms()==2,"seed alarms "+alarms());
     }
+    void limits()throws Exception{
+        String raw=(String)call("PrismBackup","exportJson");
+        JSONArray items=new JSONObject(raw).getJSONArray("items");
+        boolean linked=false;
+        for(int i=0;i<items.length();i++){
+            JSONObject j=items.getJSONObject(i);
+            if("p94".equals(j.getString("id")))linked="c94".equals(j.getJSONArray("steps").getJSONObject(0).getString("id"));
+        }
+        check(linked,"steps lost");
+        for(String broken:new String[]{raw+"garbage",new JSONObject(raw).put("version",999).toString()}){
+            try{ call("Store","previewLegacyImport",broken);throw new AssertionError("bad envelope accepted"); }
+            catch(InvocationTargetException e){check(e.getCause() instanceof IllegalArgumentException,"error type");}
+        }
+        JSONObject j=get(id);
+        save(j.put("note",new String(new char[8100]).replace((char)0,'x')));
+        try{call("PrismBackup","exportJson");throw new AssertionError("silent truncation");}
+        catch(InvocationTargetException e){check(e.getCause() instanceof IllegalArgumentException,"oversize type");}
+        save(j.put("note","正常长度"));
+        call("PrismBackup","exportJson");
+    }
+    void expiry()throws Exception{
+        SQLiteDatabase db=(SQLiteDatabase)call("Store","db");
+        try(FileOutputStream f=new FileOutputStream(image())){ f.write(42); }
+        long now=System.currentTimeMillis();
+        for(String key:new String[]{"old","recent"}){
+            save(new JSONObject().put("id",key).put("name",key).put("at",now+86400000L).put("active",true)
+                .put("images",new JSONArray().put(image().getAbsolutePath())));
+            del(key);
+        }
+        db.execSQL("UPDATE trash SET deleted_at=? WHERE id='old'",new Object[]{now-30L*86400000L});
+        db.execSQL("UPDATE trash SET deleted_at=? WHERE id='recent'",new Object[]{now-29L*86400000L});
+        JSONArray remaining=trash();
+        check(remaining.length()==1 && remaining.getJSONObject(0).getString("id").equals("recent"),"expiry cutoff");
+        check(image().exists(),"shared image lost");
+        call("TrashStore","clear");
+        check(!image().exists(),"unreferenced image left");
+    }
     void rollback()throws Exception{
         SQLiteDatabase db=(SQLiteDatabase)call("Store","db");
         JSONArray pair=new JSONArray();
@@ -72,7 +109,7 @@ public class InboxTest extends Instrumentation {
     void linked()throws Exception{
         JSONObject parent=new JSONObject().put("id","p94").put("name","通知").put("inbox",true)
             .put("linked",true).put("at",System.currentTimeMillis()).put("category","通知")
-            .put("steps",new JSONArray().put(new JSONObject().put("id","c94")));
+            .put("steps",new JSONArray().put(new JSONObject().put("id","c94").put("name","关联子项").put("at",System.currentTimeMillis()+86400000L).put("parent","p94")));
         save(parent);
         JSONObject child=new JSONObject().put("id","c94").put("name","关联子项").put("parent","p94")
             .put("at",System.currentTimeMillis()+86400000L).put("active",true).put("repeat","daily");
@@ -130,7 +167,7 @@ public class InboxTest extends Instrumentation {
         Bundle out=new Bundle();
         try{
             c=getTargetContext();
-            if(stage.equals("seed"))seed(); else if(stage.equals("verify"))verify(); else if(stage.equals("linked"))linked(); else if(stage.equals("rollback"))rollback(); else throw new AssertionError(stage);
+            if(stage.equals("seed"))seed(); else if(stage.equals("verify"))verify(); else if(stage.equals("linked"))linked(); else if(stage.equals("rollback"))rollback(); else if(stage.equals("expiry"))expiry(); else if(stage.equals("limits"))limits(); else throw new AssertionError(stage);
             out.putString("status","PASS "+stage);
             finish(Activity.RESULT_OK,out);
         }catch(Throwable e){

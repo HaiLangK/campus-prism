@@ -197,88 +197,90 @@ extension TrashBackupPanel on _Home {
     );
   }
 
-  Widget trashPurgeSheet(
-    BuildContext sheetCtx,
-    Task t,
-  ) => ValueListenableBuilder<int>(
-    valueListenable: uiRev,
-    builder: (ctx, _, _) {
-      final title = t.name.trim().isEmpty ? '未命名事项' : t.name.trim();
-      return DefaultTextStyle(
-        style: TextStyle(color: ink, fontSize: 15),
-        child: SingleChildScrollView(
-          key: const ValueKey('trash_purge_confirm_sheet'),
-          padding: EdgeInsets.fromLTRB(
-            18,
-            6,
-            18,
-            MediaQuery.paddingOf(ctx).bottom + 18,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Center(child: SheetDragHandle()),
-              const SizedBox(height: 10),
-              Row(
+  Widget trashPurgeSheet(BuildContext sheetCtx, Task t) =>
+      ValueListenableBuilder<int>(
+        valueListenable: uiRev,
+        builder: (ctx, _, _) {
+          final title = t.name.trim().isEmpty ? '未命名事项' : t.name.trim();
+          return DefaultTextStyle(
+            style: TextStyle(color: ink, fontSize: 15),
+            child: SingleChildScrollView(
+              key: const ValueKey('trash_purge_confirm_sheet'),
+              padding: EdgeInsets.fromLTRB(
+                18,
+                6,
+                18,
+                MediaQuery.paddingOf(ctx).bottom + 18,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: txt('确认彻底删除', 18, weight: 7)),
-                  tap(
-                    () => Navigator.of(sheetCtx).maybePop(),
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: blue.withValues(alpha: .075),
-                        shape: BoxShape.circle,
+                  const Center(child: SheetDragHandle()),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: txt('确认彻底删除', 18, weight: 7)),
+                      tap(
+                        () => Navigator.of(sheetCtx).maybePop(),
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: blue.withValues(alpha: .075),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.close_rounded,
+                            color: muted,
+                            size: 18,
+                          ),
+                        ),
                       ),
-                      child: Icon(Icons.close_rounded, color: muted, size: 18),
-                    ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  txt(
+                    '将永久删除「$title」'
+                    '${t.images.isNotEmpty ? "及 ${t.images.length} 张本地附图" : ""}'
+                    '。此操作无法撤销。',
+                    14,
+                    color: muted,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: action(
+                          '取消',
+                          () => Navigator.of(sheetCtx).maybePop(),
+                          enabled: !busy,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: KeyedSubtree(
+                          key: const ValueKey('trash_purge_confirm_btn'),
+                          child: action(
+                            '确认彻底删除',
+                            () {
+                              if (busy) return;
+                              Navigator.of(sheetCtx).maybePop();
+                              purgeTrashItem(t);
+                            },
+                            danger: true,
+                            enabled: !busy,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              txt(
-                '将永久删除「$title」'
-                '${t.images.isNotEmpty ? "及 ${t.images.length} 张本地附图" : ""}'
-                '。此操作无法撤销，删除后不可恢复。',
-                14,
-                color: muted,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: action(
-                      '取消',
-                      () => Navigator.of(sheetCtx).maybePop(),
-                      enabled: !busy,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: KeyedSubtree(
-                      key: const ValueKey('trash_purge_confirm_btn'),
-                      child: action(
-                        '确认彻底删除',
-                        () {
-                          if (busy) return;
-                          Navigator.of(sheetCtx).maybePop();
-                          purgeTrashItem(t);
-                        },
-                        danger: true,
-                        enabled: !busy,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       );
-    },
-  );
 
   void openTrashClearSheet() {
     if (!mounted || busy || trash.isEmpty) return;
@@ -327,7 +329,7 @@ extension TrashBackupPanel on _Home {
               ),
               const SizedBox(height: 12),
               txt(
-                '将永久删除回收站中的全部 $count 项记录及相关本地附图。此操作无法撤销，清空后不可恢复。',
+                '将永久删除回收站中的全部 $count 项记录及未被其他记录使用的附图。此操作无法撤销。',
                 14,
                 color: muted,
               ),
@@ -389,11 +391,7 @@ extension TrashBackupPanel on _Home {
           children: [
             txt('导出本地备份', 15, weight: 7, color: blue),
             const SizedBox(height: 6),
-            txt(
-              '通过 Android 系统文件选择器自行指定保存路径，导出为本地明文 JSON 文件，仅存储于本地设备，不会自动上传。',
-              13,
-              color: muted,
-            ),
+            txt('在系统文件选择器中指定位置。备份为明文 JSON，选择云盘时文件会保存到云端。', 13, color: muted),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -406,7 +404,7 @@ extension TrashBackupPanel on _Home {
                 children: [
                   txt('包含：待办事项、通知收件箱与任务元数据', 12, color: ink),
                   const SizedBox(height: 3),
-                  txt('不包含：本地附图、应用设置、API Key 等密钥、回收站内容', 12, color: muted),
+                  txt('不包含：本地附图、应用设置和配置密钥、回收站内容', 12, color: muted),
                 ],
               ),
             ),
@@ -449,6 +447,15 @@ extension TrashBackupPanel on _Home {
               'importJson',
               '或粘贴备份 JSON 数据',
               lines: 6,
+              readOnly: busy,
+              onChanged: (_) {
+                if (importPreview != null)
+                  refresh(() {
+                    importPreview = null;
+                    importPayload = '';
+                    importSourceLabel = '';
+                  });
+              },
               hint: '粘贴备份文件或旧版 items / todos / notices 结构的 JSON',
             ),
             KeyedSubtree(
@@ -588,9 +595,9 @@ extension TrashBackupPanel on _Home {
                 ),
                 const SizedBox(height: 12),
                 txt(
-                  '• 保存位置：由 Android 系统文件选择器自行指定，仅存于本地\n'
+                  '• 保存位置：由你选择，建议保存在本机\n'
                   '• 导出内容：待办事项、通知收件箱及任务元数据\n'
-                  '• 不含内容：本地附图、应用设置、API Key 等密钥、回收站记录',
+                  '• 不含内容：本地附图、应用设置和配置密钥、回收站记录',
                   13,
                   color: muted,
                 ),
@@ -638,111 +645,111 @@ extension TrashBackupPanel on _Home {
     );
   }
 
-  Widget importConfirmSheet(BuildContext sheetCtx) =>
-      ValueListenableBuilder<int>(
-        valueListenable: uiRev,
-        builder: (ctx, _, _) {
-          final preview = importPreview;
-          final importedCount = preview?['imported'] is num
-              ? (preview!['imported'] as num).toInt()
-              : 0;
-          final skippedCount = preview?['skipped'] is num
-              ? (preview!['skipped'] as num).toInt()
-              : 0;
-          final invalidCount = preview?['invalid'] is num
-              ? (preview!['invalid'] as num).toInt()
-              : 0;
-          final canConfirm =
-              !busy && preview != null && importPayload.isNotEmpty && importedCount > 0;
-          return DefaultTextStyle(
-            style: TextStyle(color: ink, fontSize: 15),
-            child: SingleChildScrollView(
-              key: const ValueKey('backup_import_confirm_sheet'),
-              padding: EdgeInsets.fromLTRB(
-                18,
-                6,
-                18,
-                MediaQuery.paddingOf(ctx).bottom + 18,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget importConfirmSheet(
+    BuildContext sheetCtx,
+  ) => ValueListenableBuilder<int>(
+    valueListenable: uiRev,
+    builder: (ctx, _, _) {
+      final preview = importPreview;
+      final importedCount = preview?['imported'] is num
+          ? (preview!['imported'] as num).toInt()
+          : 0;
+      final skippedCount = preview?['skipped'] is num
+          ? (preview!['skipped'] as num).toInt()
+          : 0;
+      final invalidCount = preview?['invalid'] is num
+          ? (preview!['invalid'] as num).toInt()
+          : 0;
+      final canConfirm =
+          !busy &&
+          preview != null &&
+          importPayload.isNotEmpty &&
+          importedCount > 0;
+      return DefaultTextStyle(
+        style: TextStyle(color: ink, fontSize: 15),
+        child: SingleChildScrollView(
+          key: const ValueKey('backup_import_confirm_sheet'),
+          padding: EdgeInsets.fromLTRB(
+            18,
+            6,
+            18,
+            MediaQuery.paddingOf(ctx).bottom + 18,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: SheetDragHandle()),
+              const SizedBox(height: 10),
+              Row(
                 children: [
-                  const Center(child: SheetDragHandle()),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(child: txt('确认导入备份', 18, weight: 7)),
-                      tap(
-                        () => Navigator.of(sheetCtx).maybePop(),
-                        Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: blue.withValues(alpha: .075),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.close_rounded,
-                            color: muted,
-                            size: 18,
-                          ),
-                        ),
+                  Expanded(child: txt('确认导入备份', 18, weight: 7)),
+                  tap(
+                    () => Navigator.of(sheetCtx).maybePop(),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: blue.withValues(alpha: .075),
+                        shape: BoxShape.circle,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  txt(
-                    '来源：${importSourceLabel.isEmpty ? "备份数据" : importSourceLabel}'
-                    '${(preview?["format"] ?? "").toString().isNotEmpty ? "（${preview!["format"]}）" : ""}',
-                    13,
-                    color: muted,
-                  ),
-                  const SizedBox(height: 8),
-                  txt(
-                    '将新增 $importedCount 条记录，跳过重复 $skippedCount 条'
-                    '${invalidCount > 0 ? "，忽略无效 $invalidCount 条" : ""}。',
-                    14,
-                    weight: 6,
-                  ),
-                  const SizedBox(height: 10),
-                  feedbackBanner(
-                    '导入采用增量合并：重复记录将直接跳过，不会覆盖或删除你本机现有的待办、通知与设置。',
-                    accent: blue,
-                    bannerKey: const ValueKey('backup_import_no_overwrite_note'),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: action(
-                          '取消',
-                          () => Navigator.of(sheetCtx).maybePop(),
-                          enabled: !busy,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: KeyedSubtree(
-                          key: const ValueKey('backup_import_confirm_btn'),
-                          child: action(
-                            '确认导入',
-                            () {
-                              if (!canConfirm) return;
-                              Navigator.of(sheetCtx).maybePop();
-                              confirmImport();
-                            },
-                            primary: true,
-                            enabled: canConfirm,
-                          ),
-                        ),
-                      ),
-                    ],
+                      child: Icon(Icons.close_rounded, color: muted, size: 18),
+                    ),
                   ),
                 ],
               ),
-            ),
-          );
-        },
+              const SizedBox(height: 12),
+              txt(
+                '来源：${importSourceLabel.isEmpty ? "备份数据" : importSourceLabel}'
+                '${(preview?["format"] ?? "").toString().isNotEmpty ? "（${preview!["format"]}）" : ""}',
+                13,
+                color: muted,
+              ),
+              const SizedBox(height: 8),
+              txt(
+                '将新增 $importedCount 条记录，跳过重复 $skippedCount 条'
+                '${invalidCount > 0 ? "，忽略无效 $invalidCount 条" : ""}。',
+                14,
+                weight: 6,
+              ),
+              const SizedBox(height: 10),
+              feedbackBanner(
+                '导入采用增量合并：重复记录将直接跳过，不会覆盖或删除你本机现有的待办、通知与设置。',
+                accent: blue,
+                bannerKey: const ValueKey('backup_import_no_overwrite_note'),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: action(
+                      '取消',
+                      () => Navigator.of(sheetCtx).maybePop(),
+                      enabled: !busy,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: KeyedSubtree(
+                      key: const ValueKey('backup_import_confirm_btn'),
+                      child: action(
+                        '确认导入',
+                        () {
+                          if (!canConfirm) return;
+                          Navigator.of(sheetCtx).maybePop();
+                          confirmImport();
+                        },
+                        primary: true,
+                        enabled: canConfirm,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       );
+    },
+  );
 }

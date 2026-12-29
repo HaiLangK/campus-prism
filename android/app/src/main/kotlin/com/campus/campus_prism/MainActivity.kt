@@ -101,8 +101,11 @@ internal object Store {
         for (item in loadAllItems(c)) {
             refs.addAll(imageList(item))
         }
+        refs.addAll(TrashStore.referencedImages(c))
         return refs
     }
+
+    fun pendingImages(c: Context) = pendingImagesProvider?.invoke().orEmpty() + pendingQueueImages(c)
 
     fun pendingQueueImages(c: Context): Set<String> {
         val refs = mutableSetOf<String>()
@@ -154,7 +157,7 @@ internal object Store {
         } finally { if (transition) database.endTransaction() }
         val removed = previousImages.filter { it !in nextImages }
         if (removed.isNotEmpty()) {
-            NoticeMediaStore.deleteUnreferenced(c, removed, allReferencedImages(c) + pendingQueueImages(c))
+            NoticeMediaStore.deleteUnreferenced(c, removed, allReferencedImages(c) + pendingImages(c))
         }
         PrismWidgets.refresh(c)
         if (j.optBoolean("active") || previous?.optBoolean("active") == true || affected.isNotEmpty()) {
@@ -214,34 +217,39 @@ internal object Store {
         signal()
     }
 
+    fun applyStepsLinkState(c: Context, item: JSONObject, alwaysBumpRev: Boolean) {
+        val steps = item.optJSONArray("steps") ?: return
+        val parentId = item.getString("id")
+        val count = (0 until steps.length()).count {
+            val child = steps.optJSONObject(it)?.optString("id").orEmpty()
+            child.isNotBlank() && findItem(c, child)?.optString("parent") == parentId
+        }
+        if (count > 0) item.put("linked", true) else item.remove("linked")
+        item.put("partial", count < steps.length())
+        if (alwaysBumpRev || item.has("threadRev")) item.put("threadRev", UUID.randomUUID().toString())
+    }
+
+    fun syncParentState(c: Context, db: SQLiteDatabase, parentId: String) {
+        val parent = findItem(c, parentId) ?: return
+        if (!parent.has("steps")) return
+        applyStepsLinkState(c, parent, alwaysBumpRev = true)
+        db.execSQL("UPDATE items SET data=? WHERE id=?", arrayOf(parent.toString(), parentId))
+    }
+
     fun delete(c: Context, id: String) {
-        val deleting = findItem(c,id)
-        val removed = imageList(deleting)
-        val parent = deleting?.optString("parent").orEmpty()
-        if(parent.isNotBlank()){
-            findItem(c,parent)?.let { main ->
-                val steps=main.optJSONArray("steps")
-                if(steps!=null) {
-                    main.put("partial",true)
-                    if ((0 until steps.length()).none {
-                    val key=steps.getJSONObject(it).getString("id")
-                    key!=id && findItem(c,key)!=null
-                }) main.remove("linked")
-                    main.put("threadRev",UUID.randomUUID().toString())
-                    db(c).execSQL("UPDATE items SET data=? WHERE id=?",arrayOf(main.toString(),parent))
-                }
-            }
-        }
-        db(c).delete("items", "id=?", arrayOf(id))
-        db(c).delete("reminder_fired", "task_id=?", arrayOf(id))
-        PrismWidgets.refresh(c)
+        val database = db(c)
+        TrashStore.pruneExpired(c)
+        database.beginTransaction()
+        try {
+            val item = findItem(c, id) ?: throw IllegalArgumentException("记录已不存在")
+            TrashStore.moveInTx(database, id, item)
+            check(database.delete("items", "id=?", arrayOf(id)) == 1)
+            val parentId = item.optString("parent")
+            if (parentId.isNotBlank()) syncParentState(c, database, parentId)
+            database.setTransactionSuccessful()
+        } finally { database.endTransaction() }
         ReminderScheduler.cancelTask(c, id)
-        if (removed.isNotEmpty()) {
-            val referenced = allReferencedImages(c)
-            val pending = pendingImagesProvider?.invoke().orEmpty() + pendingQueueImages(c)
-            NoticeMediaStore.deleteUnreferenced(c, removed, referenced + pending)
-            NoticeMediaStore.cleanupOrphans(c, referenced, pending)
-        }
+        PrismWidgets.refresh(c)
     }
 
     fun loadFiredReminderKeys(c: Context): Set<String> {
@@ -646,7 +654,7 @@ internal object Store {
         val prefs = prefs(c)
         val target = prefs.getString("target", "").orEmpty().trim()
         if (!NoticeTargetMatcher.matchesAny(b.groupName, target)) {
-            NoticeMediaStore.deleteUnreferenced(c, b.imagePaths, allReferencedImages(c) + pendingQueueImages(c))
+            NoticeMediaStore.deleteUnreferenced(c, b.imagePaths, allReferencedImages(c) + pendingImages(c))
             return
         }
         val (files, lines) = b.textSnippets.partition(NoticeAttachmentFilter::isGroupFile)
@@ -657,7 +665,7 @@ internal object Store {
         val contentFp = NoticeReliability.contentFingerprint(b.groupName, b.senderName, raw, b.imageHashes)
         // Distinct bare group-file uploads share the same placeholder. Exact event replays are filtered upstream.
         if (!NoticeAttachmentFilter.isBareGroupFile(raw) && isDedupSeen(c, contentFp, now)) {
-            NoticeMediaStore.deleteUnreferenced(c, b.imagePaths, allReferencedImages(c) + pendingQueueImages(c))
+            NoticeMediaStore.deleteUnreferenced(c, b.imagePaths, allReferencedImages(c) + pendingImages(c))
             return
         }
 
@@ -791,7 +799,7 @@ internal object Store {
                 recordDedup(c, contentFp, recentCandidate.getString("id"), now)
                 prefs.edit().putLong("lastNotificationAt", now).apply()
                 if (unusedImages.isNotEmpty()) {
-                    NoticeMediaStore.deleteUnreferenced(c, unusedImages, allReferencedImages(c) + pendingQueueImages(c))
+                    NoticeMediaStore.deleteUnreferenced(c, unusedImages, allReferencedImages(c) + pendingImages(c))
                 }
                 signal()
                 runCatching { AutoExtract.enqueue(c, JSONObject(recentCandidate.toString())) }
@@ -834,7 +842,7 @@ internal object Store {
                 recordDedup(c, contentFp, parsed.getString("id"), now)
                 prefs.edit().putLong("lastNotificationAt", now).apply()
                 if (unusedImages.isNotEmpty()) {
-                    NoticeMediaStore.deleteUnreferenced(c, unusedImages, allReferencedImages(c) + pendingQueueImages(c))
+                    NoticeMediaStore.deleteUnreferenced(c, unusedImages, allReferencedImages(c) + pendingImages(c))
                 }
                 signal()
                 runCatching { AutoExtract.enqueue(c, JSONObject(parsed.toString())) }

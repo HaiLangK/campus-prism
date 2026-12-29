@@ -409,7 +409,7 @@ void main() {
     expect(find.text('本地附图 (1)'), findsOneWidget);
 
     await hit('删除');
-    expect(find.textContaining('并清理 1 张本地附图'), findsOneWidget);
+    expect(find.textContaining('含 1 张本地附图'), findsOneWidget);
     await hit('确认删除');
     expect(deletedId, 'mock-img-1');
     expect(state['items'], isEmpty);
@@ -505,7 +505,7 @@ void main() {
 
     t.widget<NavigationDock>(find.byType(NavigationDock)).onSelected(2);
     await t.pumpAndSettle();
-    await hit('导入备份');
+    await hit('备份与恢复');
 
     const mockLegacyJson =
         '{"todos":[{"title":"模拟旧版奖学金申报","category":"评奖评优"}]}';
@@ -515,13 +515,15 @@ void main() {
     expect(find.textContaining('将新增 2 条，跳过重复 1 条'), findsOneWidget);
     expect(find.text('• 模拟旧版奖学金申报  [评奖评优]'), findsOneWidget);
 
-    await hit('确认导入 (2 条)');
+    await hit('导入备份 (2 条)');
+    expect(lastCommitInput, isNull);
+    await hit('确认导入');
     expect(lastCommitInput, mockLegacyJson);
     expect(find.textContaining('导入完成：新增 2 条，跳过重复 1 条'), findsOneWidget);
 
-    await hit('选择旧版备份文件 (.json / .db)');
+    await hit('选择备份文件 (.json / .db)');
     expect(find.textContaining('旧版 SQLite 数据库'), findsOneWidget);
-    expect(find.text('确认导入 (1 条)'), findsOneWidget);
+    expect(find.text('导入备份 (1 条)'), findsOneWidget);
   });
 
   testWidgets('日常体验：逾期/即将截止视图、快速完成撤销与本地搜索', (t) async {
