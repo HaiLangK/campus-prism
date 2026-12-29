@@ -119,7 +119,7 @@ class Task {
   int? get remindMinutes =>
       data['remindMinutes'] is int ? data['remindMinutes'] as int : null;
   bool get timed => data['timed'] == true;
-  DateTime? get rangeEnd =>
+  late final DateTime? rangeEnd =
       timed &&
           timeKind != 'deadline' &&
           endAt > at.millisecondsSinceEpoch &&
@@ -152,7 +152,9 @@ class Task {
 
   bool isOverdueAt(DateTime now) {
     if (!active || done) return false;
-    return timed ? (rangeEnd ?? at).isBefore(now) : difference(at, now) < 0;
+    return timed
+        ? (rangeEnd ?? at).isBefore(now)
+        : dateOrder < now.year * 10000 + now.month * 100 + now.day;
   }
 
   bool isUpcomingAt(DateTime now, {int withinDays = 7}) {
@@ -161,26 +163,31 @@ class Task {
     return diff >= 0 && diff <= withinDays;
   }
 
-  bool matchesQuery(String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    final fields = [
-      name,
-      note,
-      place,
-      group,
-      raw,
-      registration,
-      (data['tag'] ?? '').toString(),
-      if (data['subtasks'] is List)
-        for (final s in (data['subtasks'] as List).whereType<Map>())
-          (s['title'] ?? '').toString(),
-      (data['sender'] ?? '').toString(),
-      if (inbox)
-        for (final part in parts) (part['sender'] ?? '').toString(),
-    ];
-    return fields.any((f) => f.toLowerCase().contains(q));
-  }
+  bool matchesQuery(String query) =>
+      matchesNormalized(query.trim().toLowerCase());
+  bool matchesNormalized(String q) =>
+      q.isEmpty || _searchFields.any((field) => field.contains(q));
+
+  // Task instances are replaced on edits. Only build this on first search.
+  late final List<String> _searchFields =
+      <String>[
+            name,
+            note,
+            place,
+            group,
+            raw,
+            registration,
+            (data['tag'] ?? '').toString(),
+            if (data['subtasks'] is List)
+              for (final s in (data['subtasks'] as List).whereType<Map>())
+                (s['title'] ?? '').toString(),
+            (data['sender'] ?? '').toString(),
+            if (inbox)
+              for (final part in parts) (part['sender'] ?? '').toString(),
+          ]
+          .where((s) => s.isNotEmpty)
+          .map((s) => s.toLowerCase())
+          .toList(growable: false);
 }
 
 List<Task> sortTasks(Iterable<Task> input, {DateTime? now}) {

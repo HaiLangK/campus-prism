@@ -318,7 +318,7 @@ extension TaskOptions on _Home {
                 : full[i]['done'] == true,
           },
       ];
-      HapticFeedback.selectionClick();
+      PrismFeedback.selectionClick();
       run(() => sync('save', <String, dynamic>{...t.data, 'subtasks': next}));
     }
 
@@ -659,7 +659,7 @@ class _TaskOptionsCardState extends State<_TaskOptionsCard> {
 
   void _toggleSubtaskDone(int index) {
     if (index < 0 || index >= _entries.length) return;
-    HapticFeedback.selectionClick();
+    PrismFeedback.selectionClick();
     setState(() {
       _entries[index].done = !_entries[index].done;
     });
@@ -674,7 +674,7 @@ class _TaskOptionsCardState extends State<_TaskOptionsCard> {
         to >= _entries.length) {
       return;
     }
-    HapticFeedback.selectionClick();
+    PrismFeedback.selectionClick();
     setState(() {
       final item = _entries.removeAt(from);
       _entries.insert(to, item);
@@ -897,10 +897,8 @@ class _TaskOptionsCardState extends State<_TaskOptionsCard> {
             ),
           ),
         ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
+        _expandSurface(
+          context,
           child: open
               ? Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -1401,7 +1399,7 @@ class _TaskOptionsCardState extends State<_TaskOptionsCard> {
                 Draggable<int>(
                   data: i,
                   axis: Axis.vertical,
-                  onDragStarted: () => HapticFeedback.selectionClick(),
+                  onDragStarted: () => PrismFeedback.selectionClick(),
                   feedback: DefaultTextStyle(
                     style: TextStyle(
                       color: widget.ink,

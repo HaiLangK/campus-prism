@@ -18,6 +18,8 @@ import 'package:flutter/material.dart' show Icons;
 import 'package:prism_ui/prism_ui.dart';
 import 'package:prism_ui/icons/icons.dart';
 
+import 'package:prism_ui/feedback.dart';
+
 import 'zh.dart';
 part 'data.dart';
 part 'manual_usage.dart';
@@ -34,6 +36,7 @@ part 'task_options.dart';
 part 'schedule_tools.dart';
 part 'trash_backup.dart';
 part 'release95.dart';
+part 'polish.dart';
 
 void main() => runApp(const Preview());
 
@@ -51,6 +54,7 @@ class _Preview extends State<Preview> {
   ColorStyle colorStyle = ColorStyle.vivid;
   String tabAnim = 'slide';
   int quality = 2;
+  bool reduceMotion = false;
   bool textScaleCustom = false;
   int textScalePct = 100;
 
@@ -77,8 +81,16 @@ class _Preview extends State<Preview> {
       LiquidGlassQuality.standard,
       LiquidGlassQuality.ultra,
     ][quality],
-    builder: (ctx, child) =>
-        ViewScope(size: MediaQuery.sizeOf(ctx), isMobile: true, child: child!),
+    builder: (ctx, child) => MediaQuery(
+      data: MediaQuery.of(ctx).copyWith(
+        disableAnimations: reduceMotion || MediaQuery.disableAnimationsOf(ctx),
+      ),
+      child: ViewScope(
+        size: MediaQuery.sizeOf(ctx),
+        isMobile: true,
+        child: child!,
+      ),
+    ),
     home: Home(
       themeMode: themeMode,
       pureBlack: pureBlack,
@@ -86,6 +98,7 @@ class _Preview extends State<Preview> {
       colorStyle: colorStyle,
       tabAnim: tabAnim,
       quality: quality,
+      reduceMotion: reduceMotion,
       textScaleCustom: textScaleCustom,
       textScalePct: textScalePct,
       aiCaller: widget.aiCaller,
@@ -97,6 +110,7 @@ class _Preview extends State<Preview> {
             ColorStyle? colorStyle,
             String? tabAnim,
             int? quality,
+            bool? reduceMotion,
             bool? textScaleCustom,
             int? textScalePct,
           }) => setState(() {
@@ -106,6 +120,7 @@ class _Preview extends State<Preview> {
             if (colorStyle != null) this.colorStyle = colorStyle;
             if (tabAnim != null) this.tabAnim = tabAnim;
             if (quality != null) this.quality = quality;
+            if (reduceMotion != null) this.reduceMotion = reduceMotion;
             if (textScaleCustom != null) this.textScaleCustom = textScaleCustom;
             if (textScalePct != null) this.textScalePct = textScalePct;
           }),
@@ -148,6 +163,7 @@ typedef AppearanceCallback = void Function({
   ColorStyle? colorStyle,
   String? tabAnim,
   int? quality,
+  bool? reduceMotion,
   bool? textScaleCustom,
   int? textScalePct,
 });
@@ -160,6 +176,7 @@ class Home extends StatefulWidget {
     required this.colorStyle,
     required this.tabAnim,
     required this.quality,
+    this.reduceMotion = false,
     required this.textScaleCustom,
     required this.textScalePct,
     required this.onAppearance,
@@ -172,6 +189,7 @@ class Home extends StatefulWidget {
   final ColorStyle colorStyle;
   final String tabAnim;
   final int quality;
+  final bool reduceMotion;
   final bool textScaleCustom;
   final int textScalePct;
   final AppearanceCallback onAppearance;
@@ -321,7 +339,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       }
     });
     if (widget.tabAnim != 'fade' && pageController.hasClients) {
-      if (animate) {
+      if (animate && !MediaQuery.disableAnimationsOf(context)) {
         pageController.animateToPage(
           clamped,
           duration: const Duration(milliseconds: 300),
@@ -441,6 +459,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         ? parseColorStyle(data['colorStyle']?.toString())
         : widget.colorStyle;
     final nextTabAnim = (data['tabAnim'] == 'fade') ? 'fade' : 'slide';
+    PrismFeedback.enabled = data['haptics'] != false;
+    final reduced = data['reduceMotion'] == true;
     final nextQuality = data['quality'] is int
         ? (data['quality'] as int).clamp(0, 2)
         : widget.quality;
@@ -455,6 +475,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         widget.colorStyle != nextStyle ||
         widget.tabAnim != nextTabAnim ||
         widget.quality != nextQuality ||
+        widget.reduceMotion != reduced ||
         widget.textScaleCustom != nextScaleCustom ||
         widget.textScalePct != nextScalePct) {
       widget.onAppearance(
@@ -464,6 +485,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         colorStyle: nextStyle,
         tabAnim: nextTabAnim,
         quality: nextQuality,
+        reduceMotion: reduced,
         textScaleCustom: nextScaleCustom,
         textScalePct: nextScalePct,
       );
@@ -603,7 +625,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         _feedbackRouteId = id;
       });
     }
-    final Future<void> routeFuture = _sheetModals.contains(kind)
+    final Future<void> routeFuture =
+        !_sheetModals.contains(kind) && MediaQuery.disableAnimationsOf(context)
+        ? Navigator.of(context).push<void>(
+            PageRouteBuilder<void>(
+              transitionDuration: Duration.zero,
+              reverseTransitionDuration: Duration.zero,
+              pageBuilder: (_, _, _) => secondaryPage(kind),
+            ),
+          )
+        : _sheetModals.contains(kind)
         ? showFormSheet<void>(
             context: context,
             props: kind == 'new' || kind == 'edit' || kind == 'paste'
@@ -859,6 +890,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       if ((j['raw'] ?? '').toString().isEmpty) j['raw'] = opened!.raw;
     }
     await sync('save', j);
+    PrismFeedback.mediumImpact();
     popToRoot();
     switchPage(0);
     refresh(() {
@@ -892,7 +924,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       undoPrevious = null;
       undoLabel = '';
     });
-    run(() => sync('save', prev));
+    run(() async {
+      await sync('save', prev);
+      PrismFeedback.selectionClick();
+    });
   }
 
   void toggle(Task t) => run(() async {
@@ -905,6 +940,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     });
     if (mounted && Navigator.of(context).canPop()) {
       popToRoot();
+    }
+    if (nextDone) {
+      PrismFeedback.mediumImpact();
+    } else {
+      PrismFeedback.selectionClick();
     }
     _showUndo(previous, nextDone ? '已完成「${t.name}」' : '已恢复「${t.name}」');
   });
@@ -1483,12 +1523,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     );
   }
 
-  Widget animatedSearchBar(int tabIndex) => AnimatedSize(
-    duration: const Duration(milliseconds: 240),
-    curve: Curves.easeOutCubic,
-    alignment: Alignment.topCenter,
+  Widget animatedSearchBar(int tabIndex) => _expandSurface(
+    context,
     child: AnimatedSwitcher(
-      duration: const Duration(milliseconds: 210),
+      duration: motionTime(context, 210),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (child, anim) => FadeTransition(
@@ -1576,14 +1614,30 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             if (!notice && selectedIds.isEmpty)
               tap(
                 () => toggle(t),
-                Padding(
-                  padding: const EdgeInsets.only(right: 13, bottom: 22),
-                  child: Icon(
-                    t.done
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    color: t.done ? blue : (overdue ? coral : muted),
-                    size: 24,
+                Semantics(
+                  button: true,
+                  checked: t.done,
+                  label: t.done ? '恢复待办' : '标为完成',
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16, bottom: 20),
+                    child: AnimatedSwitcher(
+                      duration: motionTime(context, 170),
+                      transitionBuilder: (child, a) => ScaleTransition(
+                        scale: CurvedAnimation(
+                          parent: a,
+                          curve: Curves.easeOutCubic,
+                        ),
+                        child: child,
+                      ),
+                      child: Icon(
+                        t.done
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        key: ValueKey(t.done),
+                        color: t.done ? blue : (overdue ? coral : muted),
+                        size: 24,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1717,8 +1771,11 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     ],
   );
 
+  TaskDayIndex _byDay = TaskDayIndex();
+  int _archivedCount = 0;
   List<Task>? _source;
-  int _minute = -1;
+  DateTime? _indexedAt;
+  late DateTime _indexUntil;
   List<Task> _active = [], _inbox = [];
   final _densities = <int, DayDensity>{};
   int _overdue = 0,
@@ -1728,13 +1785,34 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       _soonDue = 0,
       _completedTotal = 0;
   void _index(DateTime at) {
-    final minute = at.millisecondsSinceEpoch ~/ 60000;
-    if (identical(tasks, _source) && minute == _minute) return;
+    // The minute clock still updates countdowns, but the lists only change
+    // at midnight, a task boundary, a clock change, or a new data snapshot.
+    final previous = _indexedAt;
+    if (identical(tasks, _source) &&
+        previous != null &&
+        at.timeZoneOffset == previous.timeZoneOffset &&
+        !at.isBefore(previous) &&
+        at.isBefore(_indexUntil))
+      return;
+    if (!identical(tasks, _source)) {
+      _inbox = tasks.where((t) => t.inbox).toList()
+        ..sort((a, b) => b.received.compareTo(a.received));
+      _pending = 0;
+      _archivedCount = 0;
+      for (final task in _inbox) {
+        if (task.archived) {
+          _archivedCount++;
+        } else if (task.pendingReview) {
+          _pending++;
+        }
+      }
+    }
+    _byDay = TaskDayIndex();
     _source = tasks;
-    _minute = minute;
+    _indexedAt = at;
+    _indexUntil = DateTime(at.year, at.month, at.day + 1);
     _active = sortTasks(tasks.where((t) => t.active), now: at);
-    _inbox = tasks.where((t) => t.inbox).toList()
-      ..sort((a, b) => b.received.compareTo(a.received));
+
     _densities.clear();
     _overdue = 0;
     _todayDue = 0;
@@ -1744,6 +1822,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
     for (final t in _active) {
       final diff = difference(t.at, at);
+      final over = t.isOverdueAt(at);
+      _byDay.add(t, diff, over);
+      if (!over && !t.done && t.timed) {
+        final boundary = t.rangeEnd ?? t.at;
+        if (boundary.isBefore(_indexUntil))
+          _indexUntil = boundary.add(const Duration(microseconds: 1));
+      }
       final prev = _densities[diff] ?? const DayDensity();
       if (t.done) {
         _completedTotal++;
@@ -1755,12 +1840,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         );
         continue;
       }
-      final over = t.isOverdueAt(at);
-      if (over) {
-        _overdue++;
-      } else if (t.isUpcomingAt(at)) {
-        _soonDue++;
-      }
+
       if (diff == 0) _todayDue++;
       _densities[diff] = DayDensity(
         pending: prev.pending + 1,
@@ -1768,7 +1848,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         done: prev.done,
       );
     }
-    _pending = _inbox.where((t) => t.pendingReview && !t.archived).length;
+    _overdue = _byDay.overdue.length;
+    _soonDue = _byDay.upcoming.length;
   }
 
   Widget _tabScrollView(int tabIdx, double top) {
@@ -1782,18 +1863,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     final ref = now;
     if (tabIdx != 2) _index(ref);
     final pendingInboxCount = _pending, allInbox = _inbox;
-    final entries = tabIdx != 0
-        ? <Task>[]
-        : _active.where((t) {
-            final match = switch (todoView) {
-              1 => t.isUpcomingAt(ref),
-              2 => t.isOverdueAt(ref),
-              3 => true,
-              _ => difference(t.at, ref) == day,
-            };
-            return match &&
-                (searchQuery.isEmpty || t.matchesQuery(searchQuery));
-          }).toList();
+    final candidates = tabIdx != 0
+        ? const <Task>[]
+        : switch (todoView) {
+            1 => _byDay.upcoming,
+            2 => _byDay.overdue,
+            3 => _active,
+            _ => _byDay.day(day),
+          };
+    final query = searchQuery.trim().toLowerCase();
+    final entries = query.isEmpty
+        ? candidates
+        : candidates.where((t) => t.matchesNormalized(query)).toList();
     final filteredInbox = tabIdx != 1
         ? <Task>[]
         : allInbox.where((t) {
@@ -1801,7 +1882,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             if (inboxFilter == 1 && !t.pendingReview ||
                 inboxFilter == 2 && !t.joined)
               return false;
-            return searchQuery.isEmpty || t.matchesQuery(searchQuery);
+            return query.isEmpty || t.matchesNormalized(query);
           }).toList();
     final left = entries.where((t) => !t.done).length;
     final visible = tabIdx == 1
@@ -1871,14 +1952,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     behavior: HitTestBehavior.opaque,
                     onTap: tabIdx == 0 ? add : () => showForm('paste', {}),
                     onLongPress: tabIdx == 0 ? openQuickAddSheet : null,
-                    child: pane(
-                      SizedBox.square(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: blue,
+                        shape: BoxShape.circle,
+                      ),
+                      child: SizedBox.square(
                         dimension: 44,
                         child: Icon(
                           tabIdx == 0
                               ? Icons.add_rounded
                               : Icons.content_paste_rounded,
-                          color: blue,
+                          color: scheme.onPrimary,
                           size: 24,
                         ),
                       ),
@@ -1919,6 +2004,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           ...homeOverviewHeader(
             ref: ref,
             entries: entries,
+            visibleToday: visible,
             left: left,
             compact: compact,
           )
@@ -1928,8 +2014,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               Expanded(
                 child: txt(
                   showArchive
-                      ? '已归档 · ${allInbox.where((v) => v.archived).length} 条'
-                      : '${allInbox.where((v) => !v.archived).length} 条通知  ·  待确认 $pendingInboxCount',
+                      ? '已归档 · ${_archivedCount} 条'
+                      : '${allInbox.length - _archivedCount} 条通知  ·  待确认 $pendingInboxCount',
                   14,
                   color: muted,
                 ),
@@ -1968,8 +2054,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ),
             ],
           ),
-          SizedBox(height: hasWall ? 16 : 2),
-          tile(
+          SizedBox(height: hasWall ? 16 : 6),
+          softPanel(
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1987,7 +2073,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    badge(listenerStatusLabel, listenerStatusColor),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: badge(listenerStatusLabel, listenerStatusColor),
+                    ),
                   ],
                 ),
                 if ((diag['pendingQueueCount'] as int? ?? 0) > 0) ...[
@@ -2027,17 +2116,37 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               const (2, '已加入'),
             ],
             value: inboxFilter,
-            onChanged: (v) => refresh(() => inboxFilter = v),
+            onChanged: (v) {
+              PrismFeedback.selectionClick();
+              refresh(() => inboxFilter = v);
+            },
           ),
           const SizedBox(height: 12),
           if (filteredInbox.isEmpty && ready)
-            tile(
-              Center(
-                child: txt(
-                  searchQuery.isNotEmpty ? '没有匹配的通知' : '暂无通知',
-                  15,
-                  color: muted,
-                ),
+            Padding(
+              padding: const EdgeInsets.only(top: 22, bottom: 16),
+              child: Column(
+                children: [
+                  symbolPlate(
+                    searchQuery.isNotEmpty
+                        ? Icons.search_off_rounded
+                        : Icons.inbox_outlined,
+                    blue,
+                    size: 50,
+                  ),
+                  const SizedBox(height: 12),
+                  txt(
+                    searchQuery.isNotEmpty ? '没有匹配的通知' : '暂无通知',
+                    16,
+                    weight: 6,
+                  ),
+                  if (searchQuery.isEmpty &&
+                      inboxFilter == 0 &&
+                      !showArchive) ...[
+                    const SizedBox(height: 6),
+                    txt('可粘贴群消息，核对后加入待办', 13, color: muted),
+                  ],
+                ],
               ),
             ),
         ] else ...[
@@ -2046,7 +2155,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.5 R2',
+              '数据与附图仅存本机 · 校园待办 Prism 0.9.6',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,
@@ -2166,7 +2275,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                 Positioned.fill(
                   child: widget.tabAnim == 'fade'
                       ? AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
+                          duration: motionTime(context, 220),
                           switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeInCubic,
                           child: KeyedSubtree(
@@ -2227,45 +2336,53 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                     left: 16,
                     right: 16,
                     bottom: NavigationDock.insetOf(context) + 8,
-                    child: pane(
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 11,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                undoLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: ink,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                    child: undoEntrance(
+                      pane(
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 11,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_outline_rounded,
+                                color: blue,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  undoLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            tap(
-                              undoLastToggle,
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 5,
+                              const SizedBox(width: 10),
+                              tap(
+                                undoLastToggle,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: blue.withValues(alpha: .14),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: txt('撤销', 14, color: blue, weight: 7),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: blue.withValues(alpha: .14),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: txt('撤销', 14, color: blue, weight: 7),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                        radius: 20,
                       ),
-                      radius: 20,
                     ),
                   ),
                 Positioned(
@@ -2299,7 +2416,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                       : NavigationDock(
                           destinations: tabs,
                           selectedIndex: page,
-                          onSelected: switchPage,
+                          onSelected: (v) {
+                            if (v != page) PrismFeedback.selectionClick();
+                            switchPage(v);
+                          },
                         ),
                 ),
               ],

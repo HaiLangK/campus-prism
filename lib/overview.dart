@@ -526,7 +526,7 @@ class _AnimatedProgressRing extends StatelessWidget {
         width: size,
         height: size,
         child: TweenAnimationBuilder<double>(
-          duration: const Duration(milliseconds: 340),
+          duration: motionTime(context, 340),
           curve: Curves.easeOutCubic,
           tween: Tween(end: progress.clamp(0.0, 1.0)),
           builder: (_, value, child) => CustomPaint(
@@ -653,7 +653,8 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
       final ctrl = _weekController;
       if (!_expanded && ctrl != null && ctrl.hasClients) {
         final livePage = ctrl.page?.round() ?? wantedWeekPage;
-        if ((wantedWeekPage - livePage).abs() > 4) {
+        if (MediaQuery.disableAnimationsOf(context) ||
+            (wantedWeekPage - livePage).abs() > 4) {
           _weekProgrammaticTarget = null;
           ctrl.jumpToPage(wantedWeekPage);
         } else {
@@ -695,7 +696,8 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
     final ctrl = _monthController;
     if (!_expanded || ctrl == null || !ctrl.hasClients) return;
     final livePage = ctrl.page?.round() ?? targetPage;
-    if ((targetPage - livePage).abs() > 3) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (targetPage - livePage).abs() > 3) {
       _monthProgrammaticTarget = null;
       ctrl.jumpToPage(targetPage);
     } else {
@@ -716,7 +718,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
 
   void _setExpanded(bool next) {
     if (_expanded == next) return;
-    HapticFeedback.selectionClick();
+    PrismFeedback.selectionClick();
     setState(() {
       _expanded = next;
       if (next) {
@@ -855,7 +857,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
         behavior: HitTestBehavior.opaque,
         onTap: () => widget.onSelectDay(offset),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 190),
+          duration: motionTime(context, 190),
           curve: Curves.easeOutCubic,
           margin: const EdgeInsets.symmetric(horizontal: 1.5),
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
@@ -945,7 +947,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
         behavior: HitTestBehavior.opaque,
         onTap: () => widget.onSelectDay(offset),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 170),
+          duration: motionTime(context, 170),
           curve: Curves.easeOutCubic,
           margin: const EdgeInsets.all(1.5),
           padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
@@ -1081,7 +1083,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
                       behavior: HitTestBehavior.opaque,
                       onTap: _handleJumpToday,
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
+                        duration: motionTime(context, 180),
                         padding: EdgeInsets.symmetric(
                           horizontal: awayFromToday
                               ? (widget.compact ? 6 : 8)
@@ -1232,10 +1234,8 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
+                _expandSurface(
+                  context,
                   child: _expanded
                       ? Column(
                           key: const ValueKey('calendar_month_view'),
@@ -1390,7 +1390,7 @@ extension HomeOverview on _Home {
 
   void openQuickAddSheet() {
     if (!mounted || busy) return;
-    HapticFeedback.mediumImpact();
+    PrismFeedback.mediumImpact();
     showFormSheet<void>(
       context: context,
       builder: (sheetCtx) => quickAddSheet(sheetCtx),
@@ -1401,7 +1401,7 @@ extension HomeOverview on _Home {
     if (busy) return;
     if (selectedIds.isEmpty) {
       searchFocus.unfocus();
-      HapticFeedback.selectionClick();
+      PrismFeedback.selectionClick();
       selectionScope = visible.map((v) => v.id).toSet();
     }
     refresh(() {
@@ -1586,6 +1586,7 @@ extension HomeOverview on _Home {
 
   Widget _overviewMetricCell({
     required Key cellKey,
+    required IconData icon,
     required String label,
     required int count,
     required Color accent,
@@ -1600,10 +1601,13 @@ extension HomeOverview on _Home {
       label: '$label $count 项，$semanticsHint',
       child: ElasticPress(
         child: tap(
-          onTap,
+          () {
+            if (!active) PrismFeedback.selectionClick();
+            onTap();
+          },
           AnimatedContainer(
             key: cellKey,
-            duration: const Duration(milliseconds: 180),
+            duration: motionTime(context, 180),
             padding: EdgeInsets.symmetric(
               horizontal: compact ? 8 : 10,
               vertical: compact ? 7 : 8,
@@ -1626,27 +1630,53 @@ extension HomeOverview on _Home {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: KeyedSubtree(
-                    key: ValueKey(count),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '$count',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: compact ? 18 : 20,
-                          fontWeight: FontWeight.w700,
-                          height: 1.15,
-                          color: count > 0 ? accent : ink,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedSwitcher(
+                          duration: motionTime(context, 180),
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0, .15),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                          child: KeyedSubtree(
+                            key: ValueKey(count),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '$count',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: compact ? 18 : 20,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.15,
+                                  color: count > 0 ? accent : ink,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    if (!compact)
+                      Icon(
+                        icon,
+                        size: 17,
+                        color: accent.withValues(alpha: active ? .95 : .68),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   label,
                   maxLines: 1,
@@ -1811,6 +1841,7 @@ extension HomeOverview on _Home {
   List<Widget> homeOverviewHeader({
     required DateTime ref,
     required List<Task> entries,
+    required List<Task> visibleToday,
     required int left,
     required bool compact,
   }) {
@@ -1842,9 +1873,6 @@ extension HomeOverview on _Home {
         ? '${when(day)} · 待办 $left · 已完成 $doneInView'
         : '待办 $left · 已完成 $doneInView';
 
-    final visibleToday = todoView == 0
-        ? (hide ? entries.where((t) => !t.done).toList() : entries)
-        : const <Task>[];
     final nextUpcoming = todoView == 0 && day == 0 && searchQuery.isEmpty
         ? nextUpcomingTodayTask(entries, ref)
         : null;
@@ -1921,6 +1949,7 @@ extension HomeOverview on _Home {
           _overviewMetricCell(
             cellKey: const ValueKey('overview_metric_today'),
             label: '今日待办',
+            icon: Icons.today_rounded,
             count: _todayDue,
             accent: blue,
             active: todoView == 0 && day == 0,
@@ -1932,6 +1961,7 @@ extension HomeOverview on _Home {
           _overviewMetricCell(
             cellKey: const ValueKey('overview_metric_soon'),
             label: '近期7天',
+            icon: Icons.date_range_rounded,
             count: _soonDue,
             accent: monochrome ? ink : amber,
             active: todoView == 1,
@@ -1943,6 +1973,7 @@ extension HomeOverview on _Home {
           _overviewMetricCell(
             cellKey: const ValueKey('overview_metric_done'),
             label: '已完成',
+            icon: Icons.task_alt_rounded,
             count: _completedTotal,
             accent: monochrome ? ink : green,
             active: todoView == 3 && !hide,
@@ -1971,7 +2002,10 @@ extension HomeOverview on _Home {
           const (3, '全部'),
         ],
         value: todoView,
-        onChanged: (v) => refresh(() => todoView = v),
+        onChanged: (v) {
+          PrismFeedback.selectionClick();
+          refresh(() => todoView = v);
+        },
       ),
       const SizedBox(height: 10),
       if (todoView == 0) ...[
@@ -1981,7 +2015,10 @@ extension HomeOverview on _Home {
           densities: _densities,
           hideCompleted: hide,
           compact: compact,
-          onSelectDay: (next) => refresh(() => day = next),
+          onSelectDay: (next) {
+            if (next != day) PrismFeedback.selectionClick();
+            refresh(() => day = next);
+          },
           onJumpToday: jumpToToday,
           onToggleHide: () => refresh(() => hide = !hide),
           dark: dark,
@@ -2043,12 +2080,12 @@ extension HomeOverview on _Home {
             children: [
               const SizedBox(height: 8),
               Center(
-                child: Icon(
+                child: symbolPlate(
                   searchQuery.isNotEmpty
                       ? Icons.search_off_rounded
                       : Icons.event_available_rounded,
-                  color: blue,
-                  size: 32,
+                  blue,
+                  size: 50,
                 ),
               ),
               const SizedBox(height: 10),

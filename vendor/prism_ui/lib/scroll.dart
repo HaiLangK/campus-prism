@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'feedback.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/context.dart';
 import 'package:prism_ui/scroll_behavior.dart';
@@ -337,7 +338,7 @@ class _AppScrollbarState extends RawScrollbarState<_AppScrollbar> {
     _scrubRate = 1.0;
     _syncEmphasis();
     if (isTouchPlatform(defaultTargetPlatform)) {
-      HapticFeedback.selectionClick();
+      PrismFeedback.selectionClick();
     }
     widget.onScrub?.call(_scrubRate);
   }

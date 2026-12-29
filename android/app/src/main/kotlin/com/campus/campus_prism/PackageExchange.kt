@@ -65,7 +65,7 @@ class PackageExchange(private val host: Activity) {
     private fun prepare(source: Uri?, reply: Result) {
         Store.worker.execute {
             val dir = File(host.cacheDir,"exchange95")
-            val file = File(dir, if(source==null) "CampusPrism-0.9.5-R2.apk" else "update.apk")
+            val file = File(dir, if(source==null) "CampusPrism-0.9.6.apk" else "update.apk")
             try {
                 dir.mkdirs()
                 if(source==null) {

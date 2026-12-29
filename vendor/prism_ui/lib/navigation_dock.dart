@@ -7,6 +7,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'feedback.dart';
 import 'package:prism_ui/hct/hct.dart';
 import 'package:prism_ui/bar_item_presence.dart';
 import 'package:prism_ui/card_surface.dart';
@@ -774,7 +775,7 @@ class _ElasticPressState extends State<ElasticPress>
   }
 
   void _handlePointerDown(PointerDownEvent event) {
-    if (!widget.enabled ||
+    if (!widget.enabled || MediaQuery.disableAnimationsOf(context) ||
         _pointer != null ||
         event.buttons & kPrimaryButton == 0) {
       return;
@@ -1471,7 +1472,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     _lens.springTo(position, _followSpring);
     final index = _indexAt(position);
     if (index != _pressedIndex) {
-      HapticFeedback.selectionClick();
+      PrismFeedback.selectionClick();
       _pressedIndex = index;
     }
   }
@@ -1496,7 +1497,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
         .clamp(pressed - 1, pressed + 1)
         .clamp(0, _lastIndex);
     if (index != pressed) {
-      HapticFeedback.selectionClick();
+      PrismFeedback.selectionClick();
       _pressedIndex = index;
     }
   }

@@ -10,9 +10,14 @@ extension ActionsPanel on _Home {
   }) => Opacity(
     opacity: enabled ? 1 : .48,
     child: ElasticPress(
-      child: tap(
-        enabled ? fn : () {},
-        Container(
+      enabled: enabled,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? fn : null,
+        child: AnimatedContainer(
+          duration: motionTime(context, 160),
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
           decoration: BoxDecoration(
             color: primary
@@ -58,12 +63,7 @@ extension ActionsPanel on _Home {
           builder: (ctx) {
             final cs = Theme.of(ctx).colorScheme;
 
-            return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-              decoration: BoxDecoration(
-                color: SurfaceLevel.block.colorOf(cs),
-                borderRadius: BorderRadius.circular(12),
-              ),
+            return _FocusSurface(
               child: TextField(
                 key: ValueKey(key),
                 controller: fields[key],
@@ -99,9 +99,13 @@ extension ActionsPanel on _Home {
       );
 
   Widget flatChip(String label, bool selected, VoidCallback onTap) => tap(
-    onTap,
-    Container(
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 11),
+    () {
+      PrismFeedback.selectionClick();
+      onTap();
+    },
+    AnimatedContainer(
+      duration: motionTime(context, 150),
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 11),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         color: selected ? blue : blue.withValues(alpha: .075),
@@ -146,9 +150,15 @@ extension ActionsPanel on _Home {
       ),
     );
     final file = File(path);
-    if (!file.existsSync()) return fallback;
     return Image.file(
       file,
+      cacheWidth: width == null
+          ? null
+          : (width * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
+              1,
+              640,
+            ),
+      filterQuality: FilterQuality.low,
       width: width,
       height: height,
       fit: fit,
@@ -2153,7 +2163,7 @@ extension ActionsPanel on _Home {
           padding: const EdgeInsets.only(left: 3, bottom: 9),
           child: Row(
             children: [
-              Icon(icon, color: blue, size: 20),
+              symbolPlate(icon, blue, size: 32),
               const SizedBox(width: 8),
               Expanded(
                 child: Semantics(
@@ -2167,7 +2177,11 @@ extension ActionsPanel on _Home {
         Container(
           decoration: BoxDecoration(
             color: paper,
-            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: hairline.withValues(alpha: .38),
+              width: 1,
+            ),
+            borderRadius: BorderRadius.circular(20),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(
@@ -2286,13 +2300,24 @@ extension ActionsPanel on _Home {
     required String label,
     required bool value,
     required ValueChanged<bool> onChanged,
+    bool feedback = true,
   }) => _settingsRow(
     rowKey: rowKey,
     label: label,
     constrainTrailing: false,
     padding: const EdgeInsets.symmetric(vertical: 2),
-    onTap: () => onChanged(!value),
-    trailing: Switch(value: value, onChanged: onChanged, semanticLabel: label),
+    onTap: () {
+      if (feedback) PrismFeedback.selectionClick();
+      onChanged(!value);
+    },
+    trailing: Switch(
+      value: value,
+      onChanged: (v) {
+        if (feedback) PrismFeedback.selectionClick();
+        onChanged(v);
+      },
+      semanticLabel: label,
+    ),
   );
 
   Widget _settingsPopupRow<T>({

@@ -22,7 +22,7 @@ int compareRelease(String tag) {
       .firstMatch(tag);
   if (match == null) throw const FormatException('无法识别发布版本，请查看发布页');
   for (var i = 0; i < 4; i++) {
-    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 5, 2][i];
+    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 6, 0][i];
     if (diff != 0) return diff;
   }
   return 0;
@@ -147,15 +147,19 @@ extension Release95 on _Home {
     }
   });
   List<Widget> releaseBody() => [
-    info95('校园待办 Prism · 0.9.5 R2', '已修复展开或收起日历时跳到错误年份的问题。仅在点击检查时连接 GitHub，不上传待办。', [
-      action('检查更新', checkRelease, primary: true, enabled: !busy),
-      action(
-        '打开发布页',
-        () => run(() async {
-          await native('openReleases');
-        }),
-      ),
-    ]),
+    info95(
+      '校园待办 Prism · 0.9.6',
+      '优化首页、通知箱与设置，新增减少动画和触觉反馈开关。仅在点击检查时连接 GitHub，不上传待办。',
+      [
+        action('检查更新', checkRelease, primary: true, enabled: !busy),
+        action(
+          '打开发布页',
+          () => run(() async {
+            await native('openReleases');
+          }),
+        ),
+      ],
+    ),
     info95('本地更新', '选择同签名的新版 APK，核对后由系统确认安装。更新前建议导出备份。自用版与分享版会相互覆盖。', [
       action(
         '选择安装包',

@@ -630,6 +630,7 @@ extension Management on _Home {
       revealedId = null;
     });
     await sync('bulk', {'ids': snapshot, 'op': op});
+    PrismFeedback.mediumImpact();
     refresh(() => selectedIds.clear());
   });
 
@@ -641,7 +642,7 @@ extension Management on _Home {
       if (busy) return;
       if (!selecting) {
         searchFocus.unfocus();
-        HapticFeedback.selectionClick();
+        PrismFeedback.selectionClick();
         selectionScope = visible.map((v) => v.id).toSet();
       }
       refresh(() {
@@ -663,7 +664,7 @@ extension Management on _Home {
         child: tap(
           choose,
           AnimatedContainer(
-            duration: const Duration(milliseconds: 170),
+            duration: motionTime(context, 170),
             padding: const EdgeInsets.only(right: 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
@@ -852,6 +853,7 @@ class _SlideState extends State<_SlideRow> {
     void end(double speed) {
       final reveal = speed.abs() > 340 ? speed < 0 : (drag ?? 0) > extent * .36;
       setState(() => drag = null);
+      if (reveal && !widget.open) PrismFeedback.selectionClick();
       widget.onOpen(reveal);
     }
 
@@ -888,9 +890,7 @@ class _SlideState extends State<_SlideRow> {
                 ),
               ),
             AnimatedContainer(
-              duration: drag == null
-                  ? const Duration(milliseconds: 195)
-                  : Duration.zero,
+              duration: drag == null ? motionTime(context, 195) : Duration.zero,
               curve: Curves.easeOutCubic,
               transform: Matrix4.translationValues(-x, 0, 0),
               child: widget.child,

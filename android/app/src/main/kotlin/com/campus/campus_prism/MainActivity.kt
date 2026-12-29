@@ -494,6 +494,8 @@ internal object Store {
             .put("tabAnim", prefs.getString("tabAnim", "slide"))
             .put("textScaleCustom", prefs.getBoolean("textScaleCustom", false))
             .put("textScalePct", prefs.getInt("textScalePct", 100))
+            .put("haptics", prefs.getBoolean("haptics", true))
+            .put("reduceMotion", prefs.getBoolean("reduceMotion", false))
             .put("quality", prefs.getInt("quality", 2))
             .put("wall",prefs.getString("wall","none"))
             .put("wallPath",prefs.getString("wallPath",""))
@@ -1279,7 +1281,7 @@ class MainActivity : FlutterActivity() {
                                     }
                                 }
                             }
-                            for (k in listOf("auto", "dark", "remindEnabled", "pureBlack", "textScaleCustom")) {
+                            for (k in listOf("auto", "dark", "remindEnabled", "pureBlack", "textScaleCustom", "haptics", "reduceMotion")) {
                                 if (j.has(k)) {
                                     val b = j.getBoolean(k)
                                     edit.putBoolean(k, b)

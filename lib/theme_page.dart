@@ -620,6 +620,21 @@ extension FlClashThemePage on _Home {
           onChanged: changeColorStyle,
         ),
       ),
+      _themeSectionHeader(Icons.touch_app_outlined, '动效与触感'),
+      _settingsSwitchRow(
+        rowKey: const ValueKey('reduce_motion'),
+        label: '减少动画',
+        value: config['reduceMotion'] == true,
+        onChanged: (v) => run(() => sync('settings', {'reduceMotion': v})),
+      ),
+      _settingsSwitchRow(
+        rowKey: const ValueKey('haptics'),
+        feedback: false,
+        label: '触觉反馈',
+        value: config['haptics'] != false,
+        onChanged: (v) => run(() => sync('settings', {'haptics': v})),
+      ),
+      txt('减少页面切换和按压动效。系统关闭动画时自动跟随。触感强度由系统控制。', 12, color: muted),
       _themeSectionHeader(Icons.swap_horiz_rounded, '选项卡动画'),
       _choiceCard<String>(
         value: widget.tabAnim,

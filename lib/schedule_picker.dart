@@ -618,10 +618,8 @@ class _SchedulePickerSectionState extends State<SchedulePickerSection> {
                       ),
                     ),
                   ),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
+                  _expandSurface(
+                    context,
                     child: _showKeyboardInput
                         ? Padding(
                             key: const ValueKey('schedule_keyboard_fallback'),
@@ -798,6 +796,10 @@ class _ScheduleDateSheetState extends State<_ScheduleDateSheet> {
   void _shiftMonth(int delta) {
     final target = _page + delta;
     if (target < 0 || target >= _pageCount) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(target);
+      return;
+    }
     _pages.animateToPage(
       target,
       duration: const Duration(milliseconds: 230),
@@ -1325,6 +1327,7 @@ class _ScheduleTimeSheetState extends State<_ScheduleTimeSheet> {
   void _onHourChanged(int index) {
     final next = index.clamp(0, 23);
     if (_hour != next || _allDay) {
+      PrismFeedback.selectionClick();
       setState(() {
         _hour = next;
         _allDay = false;
@@ -1335,6 +1338,7 @@ class _ScheduleTimeSheetState extends State<_ScheduleTimeSheet> {
   void _onMinuteChanged(int index) {
     final next = index.clamp(0, 59);
     if (_minute != next || _allDay) {
+      PrismFeedback.selectionClick();
       setState(() {
         _minute = next;
         _allDay = false;
@@ -1517,7 +1521,7 @@ class _ScheduleTimeSheetState extends State<_ScheduleTimeSheet> {
                       onVerticalDragUpdate: (_) {},
                       onVerticalDragEnd: (_) {},
                       child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
+                        duration: motionTime(context, 180),
                         opacity: _allDay ? 0.74 : 1.0,
                         child: Container(
                           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
