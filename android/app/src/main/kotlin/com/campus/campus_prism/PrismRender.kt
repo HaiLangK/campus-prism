@@ -227,6 +227,7 @@ object PrismRender {
         val date: LocalDate?,
         val dayOffset: Int,
         val hm: String,
+        val ongoing: Boolean,
         val isOverdue: Boolean
     )
 
@@ -356,9 +357,17 @@ object PrismRender {
             } else {
                 ""
             }
+            val due = PrismWidgets.dueAt(raw)
+            val ongoing = !done && timed && due > atMillis && nowMillis in atMillis..due
+            val rangeLabel = if (due > atMillis) {
+                val until = Instant.ofEpochMilli(due).atZone(zone)
+                val endDay = if (until.toLocalDate()==date && date==today) "" else "${until.monthValue}/${until.dayOfMonth} "
+                val end = "$endDay${until.hour.toString().padStart(2, '0')}:${until.minute.toString().padStart(2, '0')}"
+                if (ongoing || nowMillis > due) end else "$hm–$end"
+            } else hm
             val periodRaw = raw.optString("period").trim()
             val periodLabel = if (periodRaw.isNotEmpty()) periodRaw else "全天"
-            val isOverdue = !done && atMillis > 0L && (if (timed) atMillis < nowMillis else dayOffset < 0)
+            val isOverdue = !done && atMillis > 0L && (if (timed) due < nowMillis else dayOffset < 0)
             val name = raw.optString("name").trim().ifEmpty { "未命名待办" }
             val placeRaw = raw.optString("place").trim()
             val place = if (placeRaw == "未指定地点") "" else placeRaw
@@ -376,7 +385,8 @@ object PrismRender {
                     done = done,
                     date = date,
                     dayOffset = dayOffset,
-                    hm = hm,
+                    hm = rangeLabel,
+                    ongoing = ongoing,
                     isOverdue = isOverdue
                 )
             )
@@ -1070,7 +1080,9 @@ object PrismRender {
 
     private fun formatRowMeta(task: TodoItem): String {
         val date = task.date ?: return "待定"
+        if (task.ongoing) return "进行中 · ${task.hm} 结束"
         if (task.isOverdue) {
+            if (PrismWidgets.dueAt(task.raw)>task.atMillis) return "逾期 · ${task.hm}"
             return when {
                 task.dayOffset == 0 && task.hm.isNotEmpty() -> "逾期 ${task.hm}"
                 task.dayOffset == -1 -> "逾期 · 昨日"

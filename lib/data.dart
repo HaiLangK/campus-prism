@@ -150,6 +150,13 @@ class Task {
     ];
   }
 
+  bool inProgressAt(DateTime now) =>
+      active &&
+      !done &&
+      rangeEnd != null &&
+      !at.isAfter(now) &&
+      !rangeEnd!.isBefore(now);
+
   bool isOverdueAt(DateTime now) {
     if (!active || done) return false;
     return timed

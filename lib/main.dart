@@ -205,6 +205,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   String? revealedId;
   bool showArchive = false;
   int page = 0, day = 0, todoView = 0, inboxFilter = 0;
+  Data? updatePreview;
   int? previewIndex;
   bool hide = false,
       busy = false,
@@ -644,6 +645,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           )
         : BaseNavigator.push<void>(context, secondaryPage(kind));
     routeFuture.then((_) {
+      if (kind == 'release' && updatePreview != null) {
+        final token = updatePreview!['token'];
+        updatePreview = null;
+        unawaited(
+          native('discardUpdate', token).catchError((_) => <String, dynamic>{}),
+        );
+      }
       _routeStack.remove(id);
       _routeKinds.remove(id);
       if (!mounted) return;
@@ -1667,6 +1675,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                             t.time,
                             if (overdue)
                               '已逾期'
+                            else if (t.inProgressAt(now))
+                              '进行中'
                             else if (t.timeKind == 'deadline')
                               '截止'
                             else if (t.timeKind == 'event')
@@ -1772,6 +1782,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   );
 
   TaskDayIndex _byDay = TaskDayIndex();
+  final _overnight = <Task>[];
   int _archivedCount = 0;
   List<Task>? _source;
   DateTime? _indexedAt;
@@ -1814,6 +1825,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     _active = sortTasks(tasks.where((t) => t.active), now: at);
 
     _densities.clear();
+    _overnight.clear();
     _overdue = 0;
     _todayDue = 0;
     _todayDone = 0;
@@ -1824,6 +1836,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       final diff = difference(t.at, at);
       final over = t.isOverdueAt(at);
       _byDay.add(t, diff, over);
+      if (diff < 0 && t.inProgressAt(at)) _overnight.add(t);
       if (!over && !t.done && t.timed) {
         final boundary = t.rangeEnd ?? t.at;
         if (boundary.isBefore(_indexUntil))
@@ -2155,7 +2168,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.6',
+              '数据与附图仅存本机 · 校园待办 Prism 0.9.6 R2',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,

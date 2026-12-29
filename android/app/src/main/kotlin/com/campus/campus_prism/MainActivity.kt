@@ -994,7 +994,8 @@ class MainActivity : FlutterActivity() {
         return false
     }
 
-    private val exchange = PackageExchange(this)
+    // The host context is attached after Activity construction.
+    private val exchange by lazy { PackageExchange(this) }
     override fun configureFlutterEngine(engine: FlutterEngine) {
         val bridge = MethodChannel(engine.dartExecutor.binaryMessenger, "campus/data")
         channel = bridge

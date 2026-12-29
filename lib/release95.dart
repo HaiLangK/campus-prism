@@ -16,13 +16,12 @@ String publicTaskText(Task t) => [
   if (t.place != '未指定地点') t.place,
 ].join('\n');
 
-const releasesUrl = 'https://github.com/HaiLangK/campus-prism/releases';
 int compareRelease(String tag) {
   final match = RegExp(r'^[vV]?(\d+)\.(\d+)\.(\d+)(?:-R(\d+))?$')
       .firstMatch(tag);
   if (match == null) throw const FormatException('无法识别发布版本，请查看发布页');
   for (var i = 0; i < 4; i++) {
-    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 6, 0][i];
+    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 6, 2][i];
     if (diff != 0) return diff;
   }
   return 0;
@@ -123,66 +122,102 @@ extension Release95 on _Home {
     }),
   ];
 
-  void checkRelease() => run(() async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+  void pickPackage() => run(() async {
+    final route = _routeStack.last;
+    final result = await native('pickUpdate');
+    if (result['token'] == null) return;
+    if (!mounted || _routeStack.lastOrNull != route) {
+      await native('discardUpdate', result['token']);
+      return;
+    }
+    refresh(() => updatePreview = result);
+  });
+
+  void finishPackage(bool install) => run(() async {
+    final candidate = updatePreview;
+    if (candidate == null) return;
     try {
-      final tag = await (() async {
-        final req = await client.getUrl(
-          Uri.parse(
-            'https://api.github.com/repos/HaiLangK/campus-prism/releases/latest',
-          ),
-        );
-        final res = await req.close();
-        if (res.statusCode != 200)
-          throw const FormatException('暂时无法读取公开版本，可选择本地 APK 更新');
-        final json = jsonDecode(await res.transform(utf8.decoder).join());
-        return json['tag_name'].toString();
-      })().timeout(const Duration(seconds: 15));
-      final message = compareRelease(tag) > 0
-          ? '发现新版 $tag，请打开发布页下载安装包'
-          : '当前版本已是最新';
-      refresh(() => _bindFeedback(nextNotice: message));
+      await native(
+        install ? 'installUpdate' : 'discardUpdate',
+        candidate['token'],
+      );
     } finally {
-      client.close(force: true);
+      if (identical(candidate, updatePreview)) {
+        refresh(() => updatePreview = null);
+      }
     }
   });
-  List<Widget> releaseBody() => [
-    info95(
-      '校园待办 Prism · 0.9.6',
-      '优化首页、通知箱与设置，新增减少动画和触觉反馈开关。仅在点击检查时连接 GitHub，不上传待办。',
-      [
-        action('检查更新', checkRelease, primary: true, enabled: !busy),
-        action(
-          '打开发布页',
-          () => run(() async {
-            await native('openReleases');
-          }),
-        ),
-      ],
-    ),
-    info95('本地更新', '选择同签名的新版 APK，核对后由系统确认安装。更新前建议导出备份。自用版与分享版会相互覆盖。', [
-      action(
-        '选择安装包',
-        () => run(() async {
-          await native('pickUpdate');
-        }),
-        enabled: !busy,
+
+  List<Widget> releaseBody() {
+    final preview = updatePreview;
+    final localShare = config['canShareApk'] == true;
+    final edition = localShare ? '分享版' : '自用版';
+    return [
+      info95(
+        '校园待办 Prism · 0.9.6 R2',
+        '当前为$edition。发布页位于私有仓库，请在浏览器中登录有权限的 GitHub 账号。应用不会读取你的登录凭据。',
+        [
+          action(
+            '查看最新版本',
+            () => run(() async {
+              await native('openLatest');
+            }),
+            primary: true,
+            enabled: !busy,
+          ),
+          action(
+            '历史版本',
+            () => run(() async {
+              await native('openReleases');
+            }),
+            enabled: !busy,
+          ),
+        ],
       ),
-    ]),
-    info95('分享给同学', '可在待办详情分享标题、时间和地点。发送前请核对内容。自用版含共享凭据，请勿转发。', [
-      action(
-        '分享应用介绍',
-        () => shareText(
-          '校园待办 Prism · 记录课程活动和作业期限，支持本地通知提炼、重复待办和多次提醒。\n$releasesUrl',
+      if (preview == null)
+        info95('本地更新', '从发布页下载分享版 APK，或选择收到的新版安装包。核对版本与签名后再安装。建议先导出备份。', [
+          action('选择安装包', pickPackage, enabled: !busy),
+        ])
+      else
+        info95(
+          '确认更新',
+          '包名与签名已匹配 · ${((preview['size'] as int) / 1048576).toStringAsFixed(1)} MiB',
+          [
+            txt(
+              '0.9.6 R2 · $edition → ${preview['version']} · ${preview['shareable'] == true ? "分享版" : "自用版"}',
+              15,
+              weight: 6,
+            ),
+            if (localShare != (preview['shareable'] == true))
+              feedbackBanner(
+                localShare ? '将切换到自用版，含共享凭据，请勿转发。' : '将切换到分享版，更新后不再内置共享 AI 凭据。',
+                accent: amber,
+              ),
+            txt('SHA-256  ${preview['digest']}', 12, color: muted),
+            action(
+              '继续系统安装',
+              () => finishPackage(true),
+              primary: true,
+              enabled: !busy,
+            ),
+            action('取消更新', () => finishPackage(false), enabled: !busy),
+          ],
         ),
-      ),
-      if (config['canShareApk'] == true)
+      info95('分享给同学', '可在待办详情分享标题、时间和地点。发送前请核对内容。自用版含共享凭据，请勿转发。', [
         action(
-          '分享无凭据安装包',
-          () => run(() async {
-            await native('shareApk');
-          }),
+          '分享应用介绍',
+          () => shareText(
+            '校园待办 Prism · 记录课程活动和作业期限，支持本地通知提炼、重复待办和多次提醒。请向分享人索取分享版 APK。',
+          ),
         ),
-    ]),
-  ];
+        if (config['canShareApk'] == true)
+          action(
+            '分享无凭据安装包',
+            () => run(() async {
+              await native('shareApk');
+            }),
+          ),
+      ]),
+    ];
+  }
 }

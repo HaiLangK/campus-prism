@@ -7,8 +7,8 @@ android {
  defaultConfig {
    minSdk=26
    targetSdk=35
-   versionCode=23
-   versionName="0.9.6"
+   versionCode=24
+   versionName="0.9.6-R2"
    manifestPlaceholders["applicationName"]="android.app.Application"
  }
  sourceSets["main"].apply {

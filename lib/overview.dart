@@ -1862,13 +1862,18 @@ extension HomeOverview on _Home {
         : todoView == 2
         ? '逾期待处理'
         : '全部待办';
+    final carry = todoView == 0 && day == 0
+        ? _overnight.where((task) => task.matchesQuery(searchQuery)).toList()
+        : const <Task>[];
     final summaryText = todoView == 0 && day == 0
-        ? todaySummaryLine(
-            todayDue: _todayDue,
-            todayDone: _todayDone,
-            soonDue: _soonDue,
-            overdue: _overdue,
-          )
+        ? _overnight.isNotEmpty
+              ? '跨天进行中 ${_overnight.length} 项 · 今天开始 ${_todayDue + _todayDone} 项'
+              : todaySummaryLine(
+                  todayDue: _todayDue,
+                  todayDone: _todayDone,
+                  soonDue: _soonDue,
+                  overdue: _overdue,
+                )
         : todoView == 0
         ? '${when(day)} · 待办 $left · 已完成 $doneInView'
         : '待办 $left · 已完成 $doneInView';
@@ -2055,6 +2060,48 @@ extension HomeOverview on _Home {
             ),
           ),
         ],
+        if (carry.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          softPanel(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                txt('跨天进行中 · ${carry.length} 项', 13, color: blue, weight: 6),
+                for (final task in carry.take(3))
+                  tap(
+                    () => openDetail(task),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 5),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              task.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: ink,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          txt(
+                            '${when(difference(task.rangeEnd!, ref))} ${hm(task.rangeEnd!)} 结束',
+                            12,
+                            color: muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (carry.length > 3)
+                  action('查看全部待办', () => refresh(() => todoView = 3)),
+              ],
+            ),
+          ),
+        ],
         if (nextUpcoming != null) ...[
           const SizedBox(height: 6),
           _nextUpcomingCard(nextUpcoming, ref, visibleToday),
@@ -2073,7 +2120,7 @@ extension HomeOverview on _Home {
         ),
       ],
       const SizedBox(height: 4),
-      if (entries.isEmpty && ready)
+      if (entries.isEmpty && carry.isEmpty && ready)
         tile(
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

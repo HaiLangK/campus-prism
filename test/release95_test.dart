@@ -47,7 +47,8 @@ void main() {
     expect(compareRelease('v0.9.4-R3'), lessThan(0));
     expect(compareRelease('0.9.5'), lessThan(0));
     expect(compareRelease('0.9.5-R2'), lessThan(0));
-    expect(compareRelease('0.9.6'), 0);
+    expect(compareRelease('0.9.6'), lessThan(0));
+    expect(compareRelease('0.9.6-R2'), 0);
     expect(compareRelease('v0.10.0'), greaterThan(0));
     expect(() => compareRelease('beta'), throwsFormatException);
   });

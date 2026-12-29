@@ -8,15 +8,31 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodChannel.Result
 import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+import java.util.zip.ZipFile
+import org.json.JSONObject
 
 @Suppress("DEPRECATION")
 class PackageExchange(private val host: Activity) {
     companion object {
         const val PICK = 9521
+        // A slow document provider must not block reminder delivery on Store.worker.
+        private val io = Executors.newSingleThreadExecutor()
         private const val MIME = "application/vnd.android.package-archive"
         fun shareable(c: Context) = c.assets.list("")?.let { "shared.bin" !in it } == true
     }
     private var pending: Result? = null
+    private var candidate: File? = null
+    init {
+        val cache = host.applicationContext
+        io.execute {
+            val cutoff = System.currentTimeMillis() - 86400000L
+            File(cache.cacheDir,"exchange95").listFiles()?.forEach {
+                if (it.isFile && it.name.endsWith(".apk") && it.lastModified() < cutoff) it.delete()
+            }
+        }
+    }
     private fun uri(f: File) = FileProvider.getUriForFile(host, host.packageName + ".exchange", f)
     private fun launch(intent: Intent, reply: Result) {
         try {
@@ -28,6 +44,22 @@ class PackageExchange(private val host: Activity) {
     }
     fun handle(method: String, text: String?, reply: Result): Boolean {
         when(method) {
+            "openLatest" -> launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/HaiLangK/campus-prism/releases/latest")),reply)
+            "installUpdate", "discardUpdate" -> {
+                val file = candidate
+                if (file == null || file.name != text || !file.isFile) {
+                    reply.error("expired","安装包已过期，请重新选择",null)
+                } else if (method == "discardUpdate") {
+                    candidate = null
+                    io.execute { file.delete() }
+                    reply.success("{}")
+                } else {
+                    launch(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri(file),MIME)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },reply)
+                }
+            }
             "shareText" -> launch(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT,text)
@@ -63,15 +95,19 @@ class PackageExchange(private val host: Activity) {
     }
 
     private fun prepare(source: Uri?, reply: Result) {
-        Store.worker.execute {
+        io.execute {
             val dir = File(host.cacheDir,"exchange95")
-            val file = File(dir, if(source==null) "CampusPrism-0.9.6.apk" else "update.apk")
+            var staging: File? = null
             try {
                 dir.mkdirs()
+                val file = if(source==null) File(dir,"CampusPrism-0.9.6-R2.apk")
+                    else File.createTempFile("update-", ".apk",dir)
+                staging = file
                 if(source==null) {
                     check(shareable(host))
                     File(host.applicationInfo.sourceDir).copyTo(file,overwrite=true)
                 } else {
+                    val digest = MessageDigest.getInstance("SHA-256")
                     requireNotNull(host.contentResolver.openInputStream(source)).use { input ->
                         file.outputStream().use { output ->
                             val buffer = ByteArray(65536)
@@ -81,6 +117,7 @@ class PackageExchange(private val host: Activity) {
                                 if(n<0) break
                                 total += n
                                 require(total<=256L*1024*1024) { "安装包超过 256 MB" }
+                                digest.update(buffer,0,n)
                                 output.write(buffer,0,n)
                             }
                         }
@@ -91,18 +128,30 @@ class PackageExchange(private val host: Activity) {
                     require(apk!=null && apk.packageName==host.packageName) { "请选择校园待办的有效安装包" }
                     require(!current.signatures.isNullOrEmpty() && current.signatures.contentEquals(apk.signatures)) { "安装包签名不一致" }
                     require(apk.versionCode>current.versionCode) { "安装包版本必须高于当前版本" }
+                    val share = ZipFile(file).use { it.getEntry("assets/shared.bin") == null }
+                    val result = JSONObject().put("token",file.name).put("size",file.length())
+                        .put("version",apk.versionName ?: apk.versionCode.toString()).put("shareable",share)
+                        .put("digest",digest.digest().joinToString("") { "%02x".format(it) })
+                    Store.main.post {
+                        if(host.isDestroyed || host.isFinishing) {
+                            io.execute { file.delete() }
+                        } else {
+                            val old = candidate
+                            candidate = file
+                            if(old!=null) io.execute { old.delete() }
+                            reply.success(result.toString())
+                        }
+                    }
+                    return@execute
                 }
-                val intent = if(source==null) Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                val intent = Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = MIME
                     putExtra(Intent.EXTRA_STREAM,uri(file))
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                },"分享安装包") else Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri(file),MIME)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
+                },"分享安装包")
                 Store.main.post { launch(intent,reply) }
             } catch(e: Exception) {
-                file.delete()
+                staging?.delete()
                 val msg = e.message?.takeIf { e is IllegalArgumentException && it.firstOrNull() in '一'..'龥' }
                 Store.main.post { reply.error("apk",msg ?: "无法处理安装包，请检查文件和可用空间",null) }
             }

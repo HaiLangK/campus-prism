@@ -305,6 +305,13 @@ object PrismWidgets {
         }
     }
 
+    internal fun dueAt(item: JSONObject): Long {
+        val start = item.optLong("at")
+        val end = item.optLong("endAt")
+        return if (item.optBoolean("timed") && start > 0L && end > start &&
+            end < 253402214400000L && item.optString("timeKind") != "deadline") end else start
+    }
+
     private fun scheduleNextRefresh(app: Context, items: List<JSONObject>) {
         val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pi = midnightPendingIntent(app, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
@@ -315,7 +322,9 @@ object PrismWidgets {
             if (!item.optBoolean("active") || item.optBoolean("done") ||
                 item.optBoolean("cancelled") || !item.optBoolean("timed")) continue
             val at = item.optLong("at")
-            if (at in now until triggerAt) triggerAt = at + 1000L
+            val due = dueAt(item)
+            if (due in now until triggerAt) triggerAt = minOf(triggerAt, due + 1000L)
+            if (due > at && at > now && at < triggerAt) triggerAt = minOf(triggerAt, at + 1000L)
         }
         runCatching {
             am.setWindow(AlarmManager.RTC, triggerAt, MIDNIGHT_WINDOW_MS, pi)
@@ -403,6 +412,7 @@ object PrismWidgets {
             append(item.optString("id")).append('|')
             append(item.optString("name")).append('|')
             append(item.optLong("at", 0L)).append('|')
+            append(item.optLong("endAt", 0L)).append('|')
             append(item.optBoolean("timed", false)).append('|')
             append(item.optLong("deadlineAt", 0L)).append('|')
             append(item.optLong("eventAt", 0L)).append('|')
