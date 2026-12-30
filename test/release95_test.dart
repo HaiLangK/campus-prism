@@ -51,8 +51,13 @@ void main() {
     expect(compareRelease('0.9.6-R2'), lessThan(0));
     expect(compareRelease('0.9.7'), lessThan(0));
     expect(compareRelease('0.9.8'), lessThan(0));
-    expect(compareRelease('0.9.9'), 0);
-    expect(compareRelease('v0.10.0'), greaterThan(0));
+    expect(compareRelease('0.9.9'), lessThan(0));
+    expect(compareRelease('v0.10.0'), lessThan(0));
+    expect(compareRelease('v1.0.0-RC1'), 0);
+    expect(compareRelease('v1.0.0-RC2'), greaterThan(0));
+    expect(compareRelease('v1.0.0'), greaterThan(0));
+    expect(compareRelease('v1.0.0-R1'), greaterThan(0));
+    expect(compareRelease('v0.9.9-R99'), lessThan(0));
     expect(() => compareRelease('beta'), throwsFormatException);
   });
   testWidgets('首次使用引导进入新建并保存双时间', (t) async {

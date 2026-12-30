@@ -16,12 +16,30 @@ String publicTaskText(Task t) => [
   if (t.place != '未指定地点') t.place,
 ].join('\n');
 
-int compareRelease(String tag) {
-  final match = RegExp(r'^[vV]?(\d+)\.(\d+)\.(\d+)(?:-R(\d+))?$')
-      .firstMatch(tag);
+const currentRelease = '1.0.0-RC1';
+final _versionPattern = RegExp(
+  r'^[vV]?(\d{1,5})\.(\d{1,5})\.(\d{1,5})(?:-(RC|R)([1-9]\d{0,4}))?$',
+);
+
+List<int> _versionParts(String tag) {
+  final match = _versionPattern.firstMatch(tag);
   if (match == null) throw const FormatException('无法识别发布版本，请查看发布页');
-  for (var i = 0; i < 4; i++) {
-    final diff = int.parse(match[i + 1] ?? '0') - [0, 9, 9, 0][i];
+  return [
+    for (var i = 1; i <= 3; i++) int.parse(match[i]!),
+    switch (match[4]) {
+      'RC' => -1,
+      'R' => 1,
+      _ => 0,
+    },
+    int.parse(match[5] ?? '0'),
+  ];
+}
+
+final _currentParts = _versionParts(currentRelease);
+int compareRelease(String tag) {
+  final other = _versionParts(tag);
+  for (var i = 0; i < other.length; i++) {
+    final diff = other[i] - _currentParts[i];
     if (diff != 0) return diff;
   }
   return 0;
@@ -45,8 +63,8 @@ class ReleaseInfo {
   factory ReleaseInfo.parse(Data json) {
     final tag = json['tag_name'];
     if (tag is! String ||
-        !RegExp(r'^v[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}(-R[0-9]{1,5})?$')
-            .hasMatch(tag))
+        !tag.startsWith('v') ||
+        !_versionPattern.hasMatch(tag))
       throw const FormatException('无法识别发布版本，请查看发布页');
     String? digest;
     int size = 0;
@@ -326,89 +344,93 @@ extension Release95 on _Home {
     final matched = latest?.matches(preview);
     final edition = localShare ? '分享版' : '自用版';
     return [
-      info95('校园待办 Prism · 0.9.9', '当前为$edition。手动检查和下载通过 GitHub 完成，不上传待办。', [
-        if (latest != null)
-          feedbackBanner(
-            compareRelease(latest.tag) > 0
-                ? '发现新版 ${latest.tag}'
-                : '当前版本已是最新 · GitHub ${latest.tag}',
-            accent: blue,
-          ),
-        if (latest != null && compareRelease(latest.tag) > 0) ...[
-          if (latest.notes.isNotEmpty)
-            Text(
-              latest.notes,
-              maxLines: 5,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: muted, fontSize: 13, height: 1.45),
-            ),
-          if (!localShare)
+      info95(
+        '校园待办 Prism · $currentRelease',
+        '当前为${edition}候选版。仅检查 GitHub 正式版，不上传待办。其他候选版请查看历史版本。',
+        [
+          if (latest != null)
             feedbackBanner(
-              'GitHub 仅提供分享版。安装后将不再内置共享 AI 凭据，保留自用版请使用本地安装包。',
-              accent: amber,
+              compareRelease(latest.tag) > 0
+                  ? '发现新版 ${latest.tag}'
+                  : '暂无更高的正式版 · GitHub ${latest.tag}',
+              accent: blue,
             ),
-          if (downloadClient != null)
-            ValueListenableBuilder<int>(
-              valueListenable: downloadPercent,
-              builder: (_, percent, _) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  txt(
-                    percent == 100 ? '正在校验安装包…' : '正在下载 · $percent%',
-                    14,
-                    color: blue,
-                    weight: 6,
-                  ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: ColoredBox(
-                      color: subtleFill,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: percent / 100,
-                          child: Container(height: 6, color: blue),
+          if (latest != null && compareRelease(latest.tag) > 0) ...[
+            if (latest.notes.isNotEmpty)
+              Text(
+                latest.notes,
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: muted, fontSize: 13, height: 1.45),
+              ),
+            if (!localShare)
+              feedbackBanner(
+                'GitHub 仅提供分享版。安装后将不再内置共享 AI 凭据，保留自用版请使用本地安装包。',
+                accent: amber,
+              ),
+            if (downloadClient != null)
+              ValueListenableBuilder<int>(
+                valueListenable: downloadPercent,
+                builder: (_, percent, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    txt(
+                      percent == 100 ? '正在校验安装包…' : '正在下载 · $percent%',
+                      14,
+                      color: blue,
+                      weight: 6,
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: ColoredBox(
+                        color: subtleFill,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: percent / 100,
+                            child: Container(height: 6, color: blue),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  action('取消下载', stopDownload),
-                ],
-              ),
-            )
-          else if (latest.downloadable && preview == null)
-            action(
-              '下载分享版 · ${(latest.size / 1048576).toStringAsFixed(1)} MiB',
-              () => downloadRelease(latest),
-              primary: true,
-              enabled: !busy,
-            )
-          else if (!latest.downloadable)
-            txt('未找到可校验的分享版，请查看发布页。', 13, color: muted),
+                    const SizedBox(height: 10),
+                    action('取消下载', stopDownload),
+                  ],
+                ),
+              )
+            else if (latest.downloadable && preview == null)
+              action(
+                '下载分享版 · ${(latest.size / 1048576).toStringAsFixed(1)} MiB',
+                () => downloadRelease(latest),
+                primary: true,
+                enabled: !busy,
+              )
+            else if (!latest.downloadable)
+              txt('未找到可校验的分享版，请查看发布页。', 13, color: muted),
+          ],
+          action(
+            '检查更新',
+            checkRelease,
+            primary: latest?.downloadable != true,
+            enabled: !busy,
+          ),
+          action(
+            '查看最新版本',
+            () => run(() async {
+              await native('openLatest');
+            }),
+            enabled: !busy,
+          ),
+          action(
+            '历史版本',
+            () => run(() async {
+              await native('openReleases');
+            }),
+            enabled: !busy,
+          ),
         ],
-        action(
-          '检查更新',
-          checkRelease,
-          primary: latest?.downloadable != true,
-          enabled: !busy,
-        ),
-        action(
-          '查看最新版本',
-          () => run(() async {
-            await native('openLatest');
-          }),
-          enabled: !busy,
-        ),
-        action(
-          '历史版本',
-          () => run(() async {
-            await native('openReleases');
-          }),
-          enabled: !busy,
-        ),
-      ]),
+      ),
       if (preview == null)
         info95('本地更新', '从发布页下载分享版 APK，或选择收到的新版安装包。核对版本与签名后再安装。建议先导出备份。', [
           action('选择安装包', pickPackage, enabled: !busy),
@@ -419,7 +441,7 @@ extension Release95 on _Home {
           '包名与签名已匹配 · ${((preview['size'] as int) / 1048576).toStringAsFixed(1)} MiB',
           [
             txt(
-              '0.9.9 · $edition → ${preview['version']} · ${preview['shareable'] == true ? "分享版" : "自用版"}',
+              '$currentRelease · $edition → ${preview['version']} · ${preview['shareable'] == true ? "分享版" : "自用版"}',
               15,
               weight: 6,
             ),

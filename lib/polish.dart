@@ -1,5 +1,25 @@
 part of 'main.dart';
 
+class _TaskResults {
+  _TaskResults(List<Task> source, String query, bool hide, int view)
+    : key = (source, query, hide, view) {
+    entries = query.isEmpty
+        ? source
+        : source
+              .where((t) => t.matchesNormalized(query))
+              .toList(growable: false);
+    visible = hide
+        ? entries.where((t) => !t.done).toList(growable: false)
+        : entries;
+    pending = hide ? visible.length : entries.where((t) => !t.done).length;
+    timeline = view == 0 ? buildTimelineEntries(visible) : const [];
+  }
+  final (List<Task>, String, bool, int) key;
+  late final List<Task> entries, visible;
+  late final int pending;
+  late final List<TimelineEntry> timeline;
+}
+
 /// Filled in the same pass as the calendar density map, in display order.
 class TaskDayIndex {
   final _days = <int, List<Task>>{};

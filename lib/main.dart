@@ -964,7 +964,17 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     _showUndo(previous, nextDone ? '已完成「${t.name}」' : '已恢复「${t.name}」');
   });
 
+  void clearSearch() {
+    PrismFeedback.selectionClick();
+    refresh(() {
+      fields['search']!.clear();
+      searchQuery = '';
+      revealedId = null;
+    });
+  }
+
   void toggleSearch() {
+    PrismFeedback.selectionClick();
     final nextOpen = !searchOpen;
     refresh(() {
       searchOpen = nextOpen;
@@ -1538,6 +1548,32 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     );
   }
 
+  Widget searchSummary(
+    String scope,
+    int count,
+    String? expand,
+    VoidCallback onExpand,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Semantics(
+      liveRegion: true,
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          txt('$scope · 匹配 $count 项', 13, color: muted, weight: 6),
+          if (expand != null || count == 0)
+            flatChip(
+              expand ?? '清空关键词',
+              false,
+              expand == null ? clearSearch : onExpand,
+            ),
+        ],
+      ),
+    ),
+  );
+
   Widget animatedSearchBar(int tabIndex) => _expandSurface(
     context,
     child: AnimatedSwitcher(
@@ -1585,17 +1621,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                         ),
                       ),
                       if (searchQuery.isNotEmpty)
-                        tap(
-                          () => refresh(() {
-                            searchQuery = '';
-                            fields['search']!.clear();
-                          }),
-                          Padding(
-                            padding: const EdgeInsets.all(5),
-                            child: Icon(
-                              Icons.close_rounded,
-                              color: muted,
-                              size: 18,
+                        Semantics(
+                          label: '清空搜索',
+                          button: true,
+                          child: tap(
+                            clearSearch,
+                            SizedBox.square(
+                              dimension: 44,
+                              child: Icon(
+                                Icons.close_rounded,
+                                color: muted,
+                                size: 19,
+                              ),
                             ),
                           ),
                         ),
@@ -1789,6 +1826,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   );
 
   TaskDayIndex _byDay = TaskDayIndex();
+  // Keep one snapshot per tab. The day index is replaced at each time boundary.
+  _TaskResults? _results;
+  (List<Task>, String, int, bool)? _inboxKey;
+  List<Task> _filteredInbox = const [];
   int _archivedCount = 0;
   List<Task>? _source;
   DateTime? _indexedAt;
@@ -1824,6 +1865,9 @@ class _Home extends State<Home> with WidgetsBindingObserver {
         }
       }
     }
+    _results = null;
+    _inboxKey = null;
+    _filteredInbox = const [];
     _byDay = TaskDayIndex();
     _source = tasks;
     _indexedAt = at;
@@ -1877,6 +1921,14 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget _tabContent(int tabIdx, double top) {
+    if (!ready && error.isEmpty) {
+      return Center(
+        child: Semantics(
+          liveRegion: true,
+          child: txt('正在读取日程…', 14, color: muted),
+        ),
+      );
+    }
     final ref = now;
     if (tabIdx != 2) _index(ref);
     final pendingInboxCount = _pending, allInbox = _inbox;
@@ -1889,31 +1941,34 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             _ => _byDay.day(day),
           };
     final query = searchQuery.trim().toLowerCase();
-    final entries = query.isEmpty
-        ? candidates
-        : candidates.where((t) => t.matchesNormalized(query)).toList();
-    final filteredInbox = tabIdx != 1
-        ? <Task>[]
-        : allInbox.where((t) {
+    if (tabIdx == 0 && _results?.key != (candidates, query, hide, todoView)) {
+      _results = _TaskResults(candidates, query, hide, todoView);
+    }
+    final result = tabIdx == 0 ? _results : null;
+    final entries = result?.entries ?? const <Task>[];
+    final left = result?.pending ?? 0;
+    final inboxKey = (allInbox, query, inboxFilter, showArchive);
+    if (tabIdx == 1 && _inboxKey != inboxKey) {
+      _filteredInbox = allInbox
+          .where((t) {
             if (t.archived != showArchive) return false;
             if (inboxFilter == 1 && !t.pendingReview ||
                 inboxFilter == 2 && !t.joined)
               return false;
             return query.isEmpty || t.matchesNormalized(query);
-          }).toList();
-    final left = entries.where((t) => !t.done).length;
+          })
+          .toList(growable: false);
+      _inboxKey = inboxKey;
+    }
+    final filteredInbox = _filteredInbox;
     final visible = tabIdx == 1
         ? filteredInbox
-        : hide
-        ? entries.where((t) => !t.done).toList()
-        : entries;
+        : result?.visible ?? const <Task>[];
     final placement =
         tabIdx == 0 && todoView == 0 && day == 0 && selectedIds.isEmpty
         ? resolveCurrentTimePlacement(visible, ref)
         : null;
-    final timelineItems = tabIdx == 0 && todoView == 0
-        ? buildTimelineEntries(visible)
-        : const <TimelineEntry>[];
+    final timelineItems = result?.timeline ?? const <TimelineEntry>[];
     final compact =
         MediaQuery.sizeOf(context).width /
             MediaQuery.textScalerOf(context).scale(1) <
@@ -1939,7 +1994,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             const SizedBox(width: 10),
             if (tabIdx != 2) ...[
               Semantics(
-                label: '搜索',
+                label: searchOpen && page == tabIdx ? '关闭搜索' : '搜索',
                 button: true,
                 child: ElasticPress(
                   child: tap(
@@ -2139,6 +2194,13 @@ class _Home extends State<Home> with WidgetsBindingObserver {
             },
           ),
           const SizedBox(height: 12),
+          if (query.isNotEmpty)
+            searchSummary(
+              showArchive ? '归档通知' : '通知箱',
+              filteredInbox.length,
+              inboxFilter == 0 ? null : '查看全部分类',
+              () => refresh(() => inboxFilter = 0),
+            ),
           if (filteredInbox.isEmpty && ready)
             Padding(
               padding: const EdgeInsets.only(top: 22, bottom: 16),
@@ -2172,7 +2234,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.9',
+              '数据与附图仅存本机 · 校园待办 Prism $currentRelease',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,

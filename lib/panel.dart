@@ -7,36 +7,40 @@ extension ActionsPanel on _Home {
     bool primary = false,
     bool danger = false,
     bool enabled = true,
-  }) => Opacity(
-    opacity: enabled ? 1 : .48,
-    child: ElasticPress(
-      enabled: enabled,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: enabled ? fn : null,
-        child: AnimatedContainer(
-          duration: motionTime(context, 160),
-          curve: Curves.easeOutCubic,
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
-          decoration: BoxDecoration(
-            color: primary
-                ? blue
-                : danger
-                ? coral.withValues(alpha: .09)
-                : blue.withValues(alpha: .075),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Center(
-            child: txt(
-              label,
-              14,
-              weight: 6,
-              color: danger
-                  ? coral
-                  : primary
-                  ? scheme.onPrimary
-                  : blue,
+  }) => Semantics(
+    button: true,
+    enabled: enabled,
+    child: Opacity(
+      opacity: enabled ? 1 : .48,
+      child: ElasticPress(
+        enabled: enabled,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? fn : null,
+          child: AnimatedContainer(
+            duration: motionTime(context, 160),
+            curve: Curves.easeOutCubic,
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
+            decoration: BoxDecoration(
+              color: primary
+                  ? blue
+                  : danger
+                  ? coral.withValues(alpha: .09)
+                  : blue.withValues(alpha: .075),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Center(
+              child: txt(
+                label,
+                14,
+                weight: 6,
+                color: danger
+                    ? coral
+                    : primary
+                    ? scheme.onPrimary
+                    : blue,
+              ),
             ),
           ),
         ),
@@ -87,15 +91,21 @@ extension ActionsPanel on _Home {
   );
 
   Widget feedbackBanner(String text, {required Color accent, Key? bannerKey}) =>
-      Container(
-        key: bannerKey,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: .10),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: accent.withValues(alpha: .26), width: 0.75),
+      Semantics(
+        liveRegion: true,
+        child: Container(
+          key: bannerKey,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: accent.withValues(alpha: .26),
+              width: 0.75,
+            ),
+          ),
+          child: txt(text, 13, color: accent, weight: 6),
         ),
-        child: txt(text, 13, color: accent, weight: 6),
       );
 
   Widget flatChip(String label, bool selected, VoidCallback onTap) => tap(

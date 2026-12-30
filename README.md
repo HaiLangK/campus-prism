@@ -1,4 +1,6 @@
-# 校园待办 Prism 0.9.9
+# 校园待办 Prism 1.0.0-RC1
+
+[候选版说明、搜索与进度统计](RC1.md)
 
 [一句话新建待办与小组件优化](PATCH99.md)
 
@@ -64,7 +66,7 @@ Android 8.0 及以上，独立于旧 Kotlin 应用，支持从 Prism 0.1.0 / 0.2
 
 ## Windows 构建
 
-Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `0.9.9`（`versionCode=27`）。
+Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.0.0-RC1`（`versionCode=28`）。
 
 ## 验证
 

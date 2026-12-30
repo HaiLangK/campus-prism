@@ -1850,12 +1850,14 @@ extension HomeOverview on _Home {
   }) {
     final d = date(day);
     final monochrome = widget.colorStyle == ColorStyle.monochrome;
+    final carry = todoView == 0
+        ? _byDay.continuations(day, searchQuery)
+        : const <Task>[];
     final doneInView = entries.length - left;
-    final progress = entries.isEmpty ? 0.0 : doneInView / entries.length;
-    final donePct = entries.isEmpty
-        ? 0
-        : (doneInView * 100 / entries.length).round();
-    final ringAccent = entries.isNotEmpty && left == 0
+    final total = entries.length + carry.length;
+    final progress = total == 0 ? 0.0 : doneInView / total;
+    final donePct = (progress * 100).round();
+    final ringAccent = total > 0 && doneInView == total
         ? (monochrome ? ink : green)
         : blue;
     final contextLabel = todoView == 0
@@ -1865,9 +1867,6 @@ extension HomeOverview on _Home {
         : todoView == 2
         ? '逾期待处理'
         : '全部待办';
-    final carry = todoView == 0
-        ? _byDay.continuations(day, searchQuery)
-        : const <Task>[];
     final summaryText = todoView == 0 && day == 0
         ? carry.isNotEmpty
               ? '跨天进行中 ${carry.length} 项 · 今天开始 ${_todayDue + _todayDone} 项'
@@ -1936,7 +1935,7 @@ extension HomeOverview on _Home {
             key: const ValueKey('home_progress_ring'),
             progress: progress,
             percent: donePct,
-            empty: entries.isEmpty,
+            empty: total == 0,
             size: compact ? 44 : 52,
             strokeWidth: compact ? 4.0 : 4.5,
             accent: ringAccent,
@@ -1945,9 +1944,9 @@ extension HomeOverview on _Home {
                 ? base.withValues(alpha: dark ? .84 : .92)
                 : Colors.transparent,
             muted: muted,
-            semanticLabel: entries.isEmpty
+            semanticLabel: total == 0
                 ? '当前列表暂无待办'
-                : '当前列表完成度 $donePct%，已完成 $doneInView 项，共 ${entries.length} 项',
+                : '当前列表完成度 $donePct%，已完成 $doneInView 项，共 $total 项',
           ),
         ],
       ),
@@ -1958,7 +1957,7 @@ extension HomeOverview on _Home {
             cellKey: const ValueKey('overview_metric_today'),
             label: '今日待办',
             icon: Icons.today_rounded,
-            count: _todayDue,
+            count: _todayDue + _byDay.continuationCount(0),
             accent: blue,
             active: todoView == 0 && day == 0,
             compact: compact,
@@ -2138,6 +2137,17 @@ extension HomeOverview on _Home {
         ),
       ],
       const SizedBox(height: 4),
+      if (searchQuery.isNotEmpty)
+        searchSummary(
+          contextLabel,
+          total,
+          todoView != 3 ? '搜索全部待办' : null,
+          () => refresh(() {
+            todoView = 3;
+            hide = false;
+            revealedId = null;
+          }),
+        ),
       if (entries.isEmpty && carry.isEmpty && ready)
         tile(
           Column(
@@ -2162,6 +2172,8 @@ extension HomeOverview on _Home {
                       ? '暂无逾期待办'
                       : todoView == 1
                       ? '未来 7 天暂无待办'
+                      : todoView == 3
+                      ? '暂无待办'
                       : '这一天还没有待办',
                   15,
                   weight: 7,
@@ -2178,7 +2190,10 @@ extension HomeOverview on _Home {
           ),
         ),
       if (hide && doneInView > 0 && (todoView == 0 || todoView == 3))
-        _collapsedCompletedBanner(doneCount: doneInView, allDone: left == 0),
+        _collapsedCompletedBanner(
+          doneCount: doneInView,
+          allDone: left == 0 && carry.isEmpty,
+        ),
     ];
   }
 
