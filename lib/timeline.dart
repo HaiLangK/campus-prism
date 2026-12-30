@@ -179,6 +179,17 @@ extension ThreadPanel on _Home {
             ),
         ],
       ),
+      if (t.inbox && !t.joined && t.data['resolved'] == null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: action(
+            '正文不全？粘贴完整通知',
+            () => showForm('paste', {
+              'raw': t.raw,
+            }, banner: '请用群聊全文替换预览，再提炼为新待办。原通知会保留。'),
+            enabled: !busy,
+          ),
+        ),
       for (final (i, r) in rows.indexed)
         IntrinsicHeight(
           child: Row(

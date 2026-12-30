@@ -39,7 +39,7 @@ object AutoExtract {
     private const val MIN_DAILY_LIMIT = 1
     private const val MAX_DAILY_LIMIT = 500
     private const val MAX_ATTEMPTS = 3
-    private const val MAX_RAW_CHARS = 6000
+    private const val MAX_RAW_CHARS = NotificationBody.MAX_CHARS
     private const val MAX_RESPONSE_BYTES = 256 * 1024
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 35_000

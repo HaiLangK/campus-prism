@@ -1518,13 +1518,11 @@ class CampusListener : NotificationListenerService() {
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val e = n.extras ?: return
         fun field(k: String) = e.getCharSequence(k)?.toString()?.trim().orEmpty()
-        val body = field(Notification.EXTRA_BIG_TEXT)
-            .ifBlank { field(Notification.EXTRA_TEXT) }
-            .ifBlank { n.tickerText?.toString().orEmpty().trim() }
+        val body = NotificationBody.read(n)
         val hasCandidatePicture = NoticeMediaStore.hasCandidatePicture(n)
         if (!NoticeAttachmentFilter.shouldAcceptNotification(body, hasCandidatePicture)) return
 
-        val parseBody = body.ifBlank { "[图片]" }.take(8000)
+        val parseBody = body.ifBlank { "[图片]" }
         val msg = NoticeParser.parse(field(Notification.EXTRA_TITLE), field(Notification.EXTRA_SUB_TEXT), parseBody, target)
             ?: return
         val eventFp = NoticeReliability.eventFingerprint(

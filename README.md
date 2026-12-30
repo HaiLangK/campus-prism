@@ -1,8 +1,8 @@
-# 校园待办 Prism 1.0.0
+# 校园待办 Prism 1.0.1
 
 把课程活动、作业期限和群通知整理成待办。支持 Android 8.0 及以上，本地新建、通知提炼和提醒均可离线使用。
 
-**[下载 1.0.0 分享版 APK（64.4 MiB）](https://github.com/HaiLangK/campus-prism/releases/download/v1.0.0/CampusPrism-1.0.0-share.apk)** · [本版更新说明](RELEASE-1.0.0.md) · [最新正式版](https://github.com/HaiLangK/campus-prism/releases/latest)
+**[下载 1.0.1 分享版 APK（64.4 MiB）](https://github.com/HaiLangK/campus-prism/releases/download/v1.0.1/CampusPrism-1.0.1-share.apk)** · [本版更新说明](RELEASE-1.0.1.md) · [最新正式版](https://github.com/HaiLangK/campus-prism/releases/latest)
 
 ## 快速上手
 
@@ -12,7 +12,7 @@
 
 ## 安装与升级
 
-- 从 0.9.9 或 1.0.0-RC2 升级时，可在「设置 → 更新与分享 → 检查更新」下载分享版，也可手动下载上面的 APK 覆盖安装。安装前建议先在「设置 → 备份与恢复 → 导出备份 (.json)」保留一份副本。使用 1.0.0 升级后续版本时，也可在确认更新页面直接导出。
+- 从 0.9.9、1.0.0-RC2 或 1.0.0 升级时，可在「设置 → 更新与分享 → 检查更新」下载分享版，也可手动下载上面的 APK 覆盖安装。安装前建议先在「设置 → 备份与恢复 → 导出备份 (.json)」保留一份副本。使用 1.0.0 升级后续版本时，也可在确认更新页面直接导出。
 - 导出的 JSON 是明文，含待办、通知收件箱和任务元数据。请妥善保管。附图、设置、密钥和回收站记录不在备份中。清除数据或卸载会删除本机应用数据，升级时请保留原应用。
 - GitHub 仅提供分享版，不含内置共享 AI 凭据。分享版与自用版使用相同包名和签名，会互相覆盖。需要保留自用配置时，请使用原渠道的自用版。
 - 为让旧版本继续覆盖升级，本项目沿用原有的本地 Android 调试签名。自行构建的 APK 若使用其他签名，将无法直接覆盖这里发布的版本。
@@ -88,7 +88,7 @@
 
 ## Windows 构建
 
-Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.0.0`（`versionCode=30`）。
+Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.0.1`（`versionCode=31`）。
 
 ## 1.0.0 验证记录
 
