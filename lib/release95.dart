@@ -16,7 +16,7 @@ String publicTaskText(Task t) => [
   if (t.place != '未指定地点') t.place,
 ].join('\n');
 
-const currentRelease = '1.0.0-RC2';
+const currentRelease = '1.0.0';
 final _versionPattern = RegExp(
   r'^[vV]?(\d{1,5})\.(\d{1,5})\.(\d{1,5})(?:-(RC|R)([1-9]\d{0,4}))?$',
 );
@@ -60,6 +60,16 @@ class ReleaseInfo {
   );
   final String tag;
   final String? digest;
+  factory ReleaseInfo.stable(Data json) {
+    final release = ReleaseInfo.parse(json);
+    if (json['draft'] == true ||
+        json['prerelease'] == true ||
+        release.tag.contains('-RC')) {
+      throw const FormatException('此版本尚未正式发布，请查看历史版本');
+    }
+    return release;
+  }
+
   factory ReleaseInfo.parse(Data json) {
     final tag = json['tag_name'];
     if (tag is! String ||
@@ -200,7 +210,7 @@ extension Release95 on _Home {
         final res = await req.close();
         if (res.statusCode != 200)
           throw const FormatException('暂时无法读取版本，请尝试打开发布页或选择本地安装包');
-        return ReleaseInfo.parse(
+        return ReleaseInfo.stable(
           jsonDecode(await res.transform(utf8.decoder).join()) as Data,
         );
       })().timeout(const Duration(seconds: 15));
@@ -289,12 +299,16 @@ extension Release95 on _Home {
     ),
   );
   List<Widget> guideBody() => [
-    info95('从第一条待办开始', '点首页的加号，填写标题。选「起止时间」可以记录一整段活动，选「截止时间」可以跟踪作业期限。', [
-      action('新建待办', () {
-        popToRoot();
-        add();
-      }, primary: true),
-    ]),
+    info95(
+      '从第一条待办开始',
+      '点首页的加号，在标题里试试「明天下午三点到五点 组会 @教一楼」。核对后点「应用识别结果」，也可以手动设置起止时间或截止时间。',
+      [
+        action('新建待办', () {
+          popToRoot();
+          add();
+        }, primary: true),
+      ],
+    ),
     info95(
       '把群通知变成待办',
       '在通知箱粘贴消息即可离线提炼，核对后再加入待办。QQ 监听需要另行授权，在线 AI 会把正文发送给服务商。',
@@ -346,15 +360,14 @@ extension Release95 on _Home {
     return [
       info95(
         '校园待办 Prism · $currentRelease',
-        '当前为${edition}候选版。仅检查 GitHub 正式版，不上传待办。其他候选版请查看历史版本。',
+        '当前为$edition。点「检查更新」查询 GitHub 正式版，不会上传待办或通知。',
         [
           if (latest != null)
-            feedbackBanner(
-              compareRelease(latest.tag) > 0
-                  ? '发现新版 ${latest.tag}'
-                  : '暂无更高的正式版 · GitHub ${latest.tag}',
-              accent: blue,
-            ),
+            feedbackBanner(switch (compareRelease(latest.tag)) {
+              > 0 => '发现新版 ${latest.tag}',
+              0 => '已是最新正式版 · ${latest.tag}',
+              _ => '当前版本高于 GitHub 正式版 ${latest.tag}',
+            }, accent: blue),
           if (latest != null && compareRelease(latest.tag) > 0) ...[
             if (latest.notes.isNotEmpty)
               Text(
@@ -456,6 +469,7 @@ extension Release95 on _Home {
                 matched ? '与 GitHub 发布的分享版摘要一致' : '与 GitHub 发布的分享版摘要不符，请重新下载',
                 accent: matched ? green : coral,
               ),
+            action('更新前导出备份', openExportBackupConfirmSheet, enabled: !busy),
             action(
               '继续系统安装',
               () => finishPackage(true),

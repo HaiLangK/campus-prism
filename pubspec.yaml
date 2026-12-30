@@ -1,7 +1,7 @@
 name: campus_prism
-description: Campus Prism Android preview
+description: 校园待办 Prism · Android 本地日程与通知整理
 publish_to: none
-version: 1.0.0-RC2+29
+version: 1.0.0+30
 environment:
   sdk: ^3.14.0
 dependencies:

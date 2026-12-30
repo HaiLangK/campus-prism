@@ -1,4 +1,26 @@
-# 校园待办 Prism 1.0.0-RC2
+# 校园待办 Prism 1.0.0
+
+把课程活动、作业期限和群通知整理成待办。支持 Android 8.0 及以上，本地新建、通知提炼和提醒均可离线使用。
+
+**[下载 1.0.0 分享版 APK（64.4 MiB）](https://github.com/HaiLangK/campus-prism/releases/download/v1.0.0/CampusPrism-1.0.0-share.apk)** · [本版更新说明](RELEASE-1.0.0.md) · [最新正式版](https://github.com/HaiLangK/campus-prism/releases/latest)
+
+## 快速上手
+
+1. 在首页点「＋」，输入 `明天下午三点到五点 组会 @教一楼`，核对后点「应用识别结果」，再保存。也可以手动选择起止时间、活动开始时间或截止时间。
+2. 在「通知箱」粘贴一条群通知，核对识别出的日期、地点和任务。QQ / TIM 监听需要单独授权。在线 AI 是可选功能，启用时会把相应消息正文发送给所选服务商。
+3. 在「设置 → 待办提醒 → 提醒自检」查看下次提醒、系统通知和闹钟权限。可以发送一条 10 秒测试通知或重新安排待办。
+
+## 安装与升级
+
+- 从 0.9.9 或 1.0.0-RC2 升级时，可在「设置 → 更新与分享 → 检查更新」下载分享版，也可手动下载上面的 APK 覆盖安装。安装前建议先在「设置 → 备份与恢复 → 导出备份 (.json)」保留一份副本。使用 1.0.0 升级后续版本时，也可在确认更新页面直接导出。
+- 导出的 JSON 是明文，含待办、通知收件箱和任务元数据。请妥善保管。附图、设置、密钥和回收站记录不在备份中。清除数据或卸载会删除本机应用数据，升级时请保留原应用。
+- GitHub 仅提供分享版，不含内置共享 AI 凭据。分享版与自用版使用相同包名和签名，会互相覆盖。需要保留自用配置时，请使用原渠道的自用版。
+- 为让旧版本继续覆盖升级，本项目沿用原有的本地 Android 调试签名。自行构建的 APK 若使用其他签名，将无法直接覆盖这里发布的版本。
+
+## 版本记录
+
+<details>
+<summary>查看候选版及 0.x 历史版本</summary>
 
 [RC2 启动恢复、搜索与日历优化](RC2.md)
 
@@ -24,8 +46,6 @@
 
 [提醒可靠性、权限自检与运行验收](PATCH94.md)
 
-从“设置 → 待办提醒 → 提醒自检”查看下次提醒、系统通知、提醒渠道和闹钟权限。可发送一条 10 秒测试通知或重新安排待办。分享版不附带共享凭据。自用版只供本人使用，两个版本共用包名和签名，安装时会互相覆盖。
-
 [修订版 17 · 设置页优化](PATCH93-R3.md)
 
 [修订版 16 · 循环滚轮、滑动月历和验收](PATCH93-R2.md)
@@ -42,7 +62,7 @@
 
 通知聚合、手动整理与覆盖回退详见 [PHASE6.md](PHASE6.md)。上次补丁见 [PATCH51.md](PATCH51.md)。第五阶段的变更、实测边界、安装和回退步骤见 [PHASE5.md](PHASE5.md)。
 
-Android 8.0 及以上，独立于旧 Kotlin 应用，支持从 Prism 0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / 0.5.1 / 0.6.0 / 0.7.0 以及 0.9.3 R3 覆盖安装并保持现有本机 SQLite 数据与本地附图兼容。本地调试签名，用于测试。待办、通知、提醒记录和附图均保存在本机应用私有目录中，清除应用数据或卸载会丢失。
+</details>
 
 ## 功能说明
 
@@ -68,16 +88,16 @@ Android 8.0 及以上，独立于旧 Kotlin 应用，支持从 Prism 0.1.0 / 0.2
 
 ## Windows 构建
 
-Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.0.0-RC2`（`versionCode=29`）。
+Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.0.0`（`versionCode=30`）。
 
-## 验证
+## 1.0.0 验证记录
 
-- 0.9.4 新增 Android 模拟器用例位于 `smoke/fixtures/health94`，复验方法与限制见 [PATCH94.md](PATCH94.md)。以下旧用例沿用各自的版本名。
-
-- 本版通过 `flutter test --no-pub` 的 115 项单元与 Widget 测试，包括首页周历和自动提炼授权测试，以及模拟 AI 与界面回归测试，覆盖限流/认证/超时/断网/异常响应分类回退与防泄密、跳转后提示保留与原文离线核对、防重复提交、共享/个人/本地模式状态展示、换接口防误清、切换共享确认与个人配置暂存恢复，以及全部既有功能。
-- `smoke/CheckCampus.java`：10 组纯 JVM Kotlin 规则与可靠性回归测试全部通过，覆盖截止/活动时间分离、模糊/冲突时间待确认、闲聊过滤、防小数误识别、防新主题误合并、进程回收队列恢复、重投去重、监听恢复防读历史、本地提醒去重及 v0.3.0 升级兼容。
-- `smoke/InboxTest.java`：已在 API 37 模拟器运行通过（覆盖模拟通知、头像过滤、重投去重、闲聊待确认拦截、v0.4.0 数据库表与延迟合并）；需在空白一次性模拟器中运行，严禁连接用户真机。
+- `flutter test --no-pub` 通过 156 项单元与组件测试，覆盖日历翻页、跨天时间、搜索、备份确认、更新校验和打包版本一致性。`flutter analyze --no-pub` 报告 4 条已有的 Material 导入弃用提示。
+- `smoke/CheckCampus.java` 的 JVM 规则测试通过。Android API 37 离线模拟器通过 0.9.9 和 RC2 两条覆盖升级路径。RC2 使用系统文件选择器及安装器，升级后检查了测试待办、附图文件、双提醒、重复规则和子任务。
+- 模拟器通过 6 轮周月历展开和收起、10 项小组件时间边界、模拟通知合并与批量写入、提醒恢复及到点触发、已完成待办不触发、回收站及导入失败回滚。使用模拟更新包验证了导出明文备份、返回更新预览和取消更新。
+- 两个本地 APK 都通过签名及 16 KiB 对齐检查。上述测试只使用合成数据，不覆盖 1.0.0 真机、厂商后台策略、真实 QQ / TIM 通知和在线 AI 服务。
+- Android 测试入口为 `smoke/Run-ReminderChecks.ps1`，仅用于可丢弃的离线模拟器。提醒用例的复验步骤见 [PATCH94.md](PATCH94.md)。
 
 ## 来源和许可
 
-预览程序代码按 GPL-3.0 提供。`vendor/prism_ui` 为 https://github.com/chen08209/prism_ui 提交 `c661c8040033daac613f12e8bedae0f4d061e69f` 的完整源码，对应 FlClash 提交 `3bd22c49e67c1ae805a6278d102bd317435ad844` 的子模块。保留原 `LICENSE` 和 `NOTICE`。校园背景、`RuleBasedAnalyzer`、`NoticeAnalyzerResult` 和 `NoticeInbox` 沿用并演进自 QQNoticeTodo 项目。Flutter、AndroidX、Kotlin、ReLinker 及其他依赖保留各自许可。
+程序代码按 GPL-3.0 提供。`vendor/prism_ui` 为 https://github.com/chen08209/prism_ui 提交 `c661c8040033daac613f12e8bedae0f4d061e69f` 的完整源码，对应 FlClash 提交 `3bd22c49e67c1ae805a6278d102bd317435ad844` 的子模块。保留原 `LICENSE` 和 `NOTICE`。校园背景、`RuleBasedAnalyzer`、`NoticeAnalyzerResult` 和 `NoticeInbox` 沿用并演进自 QQNoticeTodo 项目。Flutter、AndroidX、Kotlin、ReLinker 及其他依赖保留各自许可。

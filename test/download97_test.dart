@@ -4,9 +4,49 @@ import 'package:campus_prism/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('正式更新不接收草稿、预发布和误标为正式的候选版', () {
+    for (final data in [
+      {'tag_name': 'v1.0.1', 'draft': true},
+      {'tag_name': 'v1.0.1', 'prerelease': true},
+      {'tag_name': 'v1.1.0-RC1', 'prerelease': false},
+    ]) {
+      expect(() => ReleaseInfo.stable(data), throwsFormatException);
+    }
+    for (final tag in ['v1.0.0', 'v1.0.0-R1', 'v1.0.1']) {
+      expect(
+        ReleaseInfo.stable({
+          'tag_name': tag,
+          'prerelease': false,
+          'draft': false,
+        }).tag,
+        tag,
+      );
+    }
+  });
+
+  test('Flutter、更新页面和 APK 打包工程使用一致的版本', () {
+    final version = File('pubspec.yaml')
+        .readAsLinesSync()
+        .singleWhere((s) => s.startsWith('version:'))
+        .split(':')
+        .last
+        .trim()
+        .split('+');
+    expect(version.first, currentRelease);
+    final gradle = File('pack/build.gradle.kts').readAsStringSync();
+    expect(
+      RegExp(r'versionName\s*=\s*"([^"]+)"').firstMatch(gradle)?.group(1),
+      currentRelease,
+    );
+    expect(
+      RegExp(r'versionCode\s*=\s*(\d+)').firstMatch(gradle)?.group(1),
+      version[1],
+    );
+  });
+
   test('仅允许下载新版、同名、大小合理且带摘要的分享包', () {
     ReleaseInfo release({
-      String tag = 'v1.0.0',
+      String tag = 'v1.0.1',
       String suffix = 'share',
       int size = 42,
       String? digest,
@@ -26,9 +66,11 @@ void main() {
     expect(release().notes, '新增功能');
     expect(
       release().downloadUri.toString(),
-      'https://github.com/HaiLangK/campus-prism/releases/download/v1.0.0/CampusPrism-1.0.0-share.apk',
+      'https://github.com/HaiLangK/campus-prism/releases/download/v1.0.1/CampusPrism-1.0.1-share.apk',
     );
     expect(release(tag: 'v0.9.9').downloadable, isFalse);
+    expect(release(tag: 'v1.0.0-RC2').downloadable, isFalse);
+    expect(release(tag: 'v1.0.0').downloadable, isFalse);
     expect(release(suffix: 'private').downloadable, isFalse);
     expect(release(size: 0).downloadable, isFalse);
     expect(release(size: 268435457).downloadable, isFalse);

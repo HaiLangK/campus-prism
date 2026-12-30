@@ -107,8 +107,10 @@ class PackageExchange(private val host: Activity) {
             var staging: File? = null
             try {
                 dir.mkdirs()
-                val file = if(source==null) File(dir,"CampusPrism-1.0.0-RC2.apk")
-                    else File.createTempFile("update-", ".apk",dir)
+                val file = if (source == null) {
+                    val info = host.packageManager.getPackageInfo(host.packageName, 0)
+                    File(dir, "CampusPrism-${info.versionName ?: info.versionCode}-share.apk")
+                } else File.createTempFile("update-", ".apk", dir)
                 staging = file
                 if(source==null) {
                     check(shareable(host))
