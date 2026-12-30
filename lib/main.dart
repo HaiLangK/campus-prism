@@ -37,6 +37,7 @@ part 'schedule_tools.dart';
 part 'trash_backup.dart';
 part 'release95.dart';
 part 'polish.dart';
+part 'quick_entry.dart';
 
 void main() => runApp(const Preview());
 
@@ -2171,7 +2172,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Center(
             child: Text(
-              '数据与附图仅存本机 · 校园待办 Prism 0.9.8',
+              '数据与附图仅存本机 · 校园待办 Prism 0.9.9',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: muted,

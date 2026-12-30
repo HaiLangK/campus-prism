@@ -1427,7 +1427,12 @@ extension ActionsPanel on _Home {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              field('name', '标题', hint: '例如：提交实践方案'),
+              field(
+                'name',
+                '标题',
+                hint: modal == 'new' ? '明天15:00 组会 @教一楼' : '例如：提交实践方案',
+              ),
+              if (modal == 'new') quickSuggestion(),
               ...timeControls(),
               reminderTimeHint(),
               const SizedBox(height: 12),

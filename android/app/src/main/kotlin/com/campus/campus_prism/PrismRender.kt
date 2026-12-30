@@ -361,7 +361,12 @@ object PrismRender {
             val ongoing = !done && timed && due > atMillis && nowMillis in atMillis..due
             val rangeLabel = if (due > atMillis) {
                 val until = Instant.ofEpochMilli(due).atZone(zone)
-                val endDay = if (until.toLocalDate()==date && date==today) "" else "${until.monthValue}/${until.dayOfMonth} "
+                val endDay = when {
+                    until.toLocalDate() == today && ongoing -> ""
+                    until.toLocalDate() == date && nowMillis <= due -> ""
+                    until.toLocalDate() == today.plusDays(1) && ongoing -> "明天 "
+                    else -> "${until.monthValue}/${until.dayOfMonth} "
+                }
                 val end = "$endDay${until.hour.toString().padStart(2, '0')}:${until.minute.toString().padStart(2, '0')}"
                 if (ongoing || nowMillis > due) end else "$hm–$end"
             } else hm
@@ -516,7 +521,7 @@ object PrismRender {
 
         val pending = active.filter { !it.done }
         val overdue = pending.filter { it.isOverdue }
-        val todayAll = active.filter { it.atMillis > 0L && it.dayOffset == 0 }
+        val todayAll = active.filter { it.ongoing || (it.atMillis > 0L && it.dayOffset == 0) }
         val todayPending = todayAll.filter { !it.done }
         val todayDone = todayAll.filter { it.done }
         val doneAll = active.count { it.done }
@@ -625,7 +630,7 @@ object PrismRender {
             createProgressBitmap(ratio, p.trackColor, barStart, barEnd)
         )
 
-        val next = pending.firstOrNull()
+        val next = pending.firstOrNull { it.ongoing } ?: pending.firstOrNull()
         if (next != null) {
             rv.setViewVisibility(R.id.widget_small_next_wrap, View.VISIBLE)
             rv.setViewVisibility(R.id.widget_small_empty_wrap, View.GONE)
@@ -796,11 +801,11 @@ object PrismRender {
         // Progress metrics
         val pending = active.filter { !it.done }
         val overdueCount = pending.count { it.isOverdue }
-        val todayAll = active.filter { it.atMillis > 0L && it.dayOffset == 0 }
+        val todayAll = active.filter { it.ongoing || (it.atMillis > 0L && it.dayOffset == 0) }
         val todayDone = todayAll.count { it.done }
         val monday = today.with(DayOfWeek.MONDAY)
         val sunday = monday.plusDays(6)
-        val weekAll = active.filter { it.date != null && !it.date.isBefore(monday) && !it.date.isAfter(sunday) }
+        val weekAll = active.filter { it.ongoing || (it.date != null && !it.date.isBefore(monday) && !it.date.isAfter(sunday)) }
         val weekDone = weekAll.count { it.done }
         val doneAll = active.count { it.done }
 
@@ -1059,7 +1064,7 @@ object PrismRender {
                     rv.setTextColor(slot.meta, p.coral)
                     rv.setViewPadding(slot.meta, pillPadH, pillPadV, pillPadH, pillPadV)
                 }
-                task.dayOffset == 0 -> {
+                task.ongoing || task.dayOffset == 0 -> {
                     rv.setViewVisibility(slot.metaBg, View.VISIBLE)
                     tintImage(rv, slot.metaBg, p.accentPillBg)
                     rv.setTextColor(slot.meta, p.accentText)

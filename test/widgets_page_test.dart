@@ -99,7 +99,7 @@ void main() {
     });
   });
 
-  testWidgets('设置入口、0.9.8 版本标识、动态尺寸与外观编辑、选图及恢复默认', (t) async {
+  testWidgets('设置入口、0.9.9 版本标识、动态尺寸与外观编辑、选图及恢复默认', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(390, 844);
     addTearDown(() {
@@ -137,11 +137,11 @@ void main() {
     await t.pumpWidget(const Preview());
     await t.pumpAndSettle();
 
-    // 切到设置页，校验可见版本 0.9.8 与「桌面小组件」入口
+    // 切到设置页，校验可见版本 0.9.9 与「桌面小组件」入口
     t.widget<NavigationDock>(find.byType(NavigationDock)).onSelected(2);
     await t.pumpAndSettle();
-    expect(find.text('Prism 0.9.8'), findsNothing);
-    expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.8'), findsOneWidget);
+    expect(find.text('Prism 0.9.9'), findsNothing);
+    expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.9'), findsOneWidget);
     expect(find.text('桌面小组件'), findsOneWidget);
     expect(find.text('玻璃'), findsOneWidget);
 
@@ -251,7 +251,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('secondary_back')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('page_widgets')), findsNothing);
-    expect(find.text('Prism 0.9.8'), findsNothing);
+    expect(find.text('Prism 0.9.9'), findsNothing);
     expect(t.takeException(), isNull);
   });
 

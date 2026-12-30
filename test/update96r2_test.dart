@@ -22,7 +22,7 @@ void main() {
     final local = {'version': '0.9.7', 'shareable': true, 'digest': digest};
     expect(info.matches(local), isTrue);
     expect(info.matches({...local, 'digest': 'b' * 64}), isFalse);
-    expect(info.matches({...local, 'version': '0.9.9'}), isNull);
+    expect(info.matches({...local, 'version': '0.10.0'}), isNull);
     expect(info.matches({...local, 'shareable': false}), isNull);
     expect(ReleaseInfo.parse({'tag_name': 'v0.9.6-R2'}).digest, isNull);
     expect(() => ReleaseInfo.parse({'tag_name': 'bad'}), throwsFormatException);
@@ -103,7 +103,7 @@ void main() {
         if (call.method == 'pickUpdate')
           return jsonEncode({
             'token': 'test-apk',
-            'version': '0.9.9',
+            'version': '0.10.0',
             'size': 66000000,
             'digest': 'a' * 64,
             'shareable': true,
@@ -130,7 +130,7 @@ void main() {
       await click('选择安装包');
       expect(calls, isNot(contains('installUpdate')));
       expect(find.textContaining('将切换到分享版'), findsOneWidget);
-      expect(find.textContaining('0.9.9'), findsOneWidget);
+      expect(find.textContaining('0.10.0'), findsOneWidget);
       await click(install ? '继续系统安装' : '取消更新');
       expect(calls, contains(install ? 'installUpdate' : 'discardUpdate'));
       expect(

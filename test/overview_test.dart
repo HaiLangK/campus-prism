@@ -189,7 +189,7 @@ void main() {
     });
   });
 
-  testWidgets('首页问候、三项概览计数联动切换与 0.9.8 版本标识', (t) async {
+  testWidgets('首页问候、三项概览计数联动切换与 0.9.9 版本标识', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(390, 844);
     addTearDown(() {
@@ -320,11 +320,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('今日提交实验报告'), findsOneWidget);
 
-    // 切到设置页验证可见版本更新为 0.9.8
+    // 切到设置页验证可见版本更新为 0.9.9
     t.widget<NavigationDock>(find.byType(NavigationDock)).onSelected(2);
     await t.pumpAndSettle();
-    expect(find.text('Prism 0.9.8'), findsNothing);
-    expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.8'), findsOneWidget);
+    expect(find.text('Prism 0.9.9'), findsNothing);
+    expect(find.text('数据与附图仅存本机 · 校园待办 Prism 0.9.9'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
