@@ -675,7 +675,7 @@ void main() {
       final pager = t.widget<PageView>(
         find.byKey(ValueKey('${mode}_calendar_pager')),
       );
-      expect(pager.controller!.page, 1000, reason: mode);
+      expect(pager.controller!.page, 10000, reason: mode);
       expect(find.byKey(const ValueKey('cal_day_0')), findsOneWidget);
     }
 
@@ -693,7 +693,7 @@ void main() {
       final target = DateTime(now.year, now.month, now.day + 7);
       expect(
         pager.controller!.page,
-        mode == 'week' ? 1001 : 1000 + monthIndexForDate(target, now),
+        mode == 'week' ? 10001 : 10000 + monthIndexForDate(target, now),
       );
       expect(find.byKey(const ValueKey('cal_day_7')), findsOneWidget);
     }

@@ -337,14 +337,19 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     refresh(() {
       selectedIds.clear();
       revealedId = null;
+      if (page != clamped) _closeSearch();
       page = clamped;
-      if (clamped == 2 && searchOpen) {
-        searchOpen = false;
-        searchQuery = '';
-        fields['search']!.clear();
-        searchFocus.unfocus();
-      }
     });
+    if (widget.tabAnim != 'fade' &&
+        !pageController.hasClients &&
+        clamped != 0) {
+      // A notification may choose the inbox before the first pager is mounted.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && pageController.hasClients && page == clamped) {
+          pageController.jumpToPage(clamped);
+        }
+      });
+    }
     if (widget.tabAnim != 'fade' && pageController.hasClients) {
       if (animate && !MediaQuery.disableAnimationsOf(context)) {
         pageController.animateToPage(
@@ -358,10 +363,18 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  bool _initialReadFailed = false;
+
   Future<void> reload() async {
+    if (_initialReadFailed) refresh(() => _initialReadFailed = false);
     try {
       await sync('state');
     } catch (_) {
+      if (!mounted) return;
+      if (!ready) {
+        refresh(() => _initialReadFailed = true);
+        return;
+      }
       refresh(() => error = '无法读取数据，请重新打开应用。');
       if (mounted && !Navigator.of(context).canPop()) {
         openErrorSheet('无法读取数据，请重新打开应用。');
@@ -910,6 +923,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     switchPage(0);
     refresh(() {
       todoView = 0;
+      _closeSearch();
       day = difference(d, now);
       hide = false;
     });
@@ -964,6 +978,15 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     _showUndo(previous, nextDone ? '已完成「${t.name}」' : '已恢复「${t.name}」');
   });
 
+  void _closeSearch() {
+    if (!searchOpen) return;
+    searchOpen = false;
+    searchFocus.unfocus();
+    fields['search']!.clear();
+    searchQuery = '';
+    revealedId = null;
+  }
+
   void clearSearch() {
     PrismFeedback.selectionClick();
     refresh(() {
@@ -977,18 +1000,16 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     PrismFeedback.selectionClick();
     final nextOpen = !searchOpen;
     refresh(() {
-      searchOpen = nextOpen;
-      if (!nextOpen) {
-        searchQuery = '';
-        fields['search']!.clear();
+      if (nextOpen) {
+        searchOpen = true;
+      } else {
+        _closeSearch();
       }
     });
     if (nextOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && searchOpen) searchFocus.requestFocus();
       });
-    } else {
-      searchFocus.unfocus();
     }
   }
 
@@ -1555,19 +1576,57 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     VoidCallback onExpand,
   ) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: Semantics(
-      liveRegion: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: blue.withValues(alpha: dark ? .12 : .055),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Wrap(
         spacing: 10,
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          txt('$scope · 匹配 $count 项', 13, color: muted, weight: 6),
+          Semantics(
+            liveRegion: true,
+            child: txt('$scope · 匹配 $count 项', 13, color: ink, weight: 6),
+          ),
           if (expand != null || count == 0)
-            flatChip(
-              expand ?? '清空关键词',
-              false,
-              expand == null ? clearSearch : onExpand,
+            Semantics(
+              button: true,
+              child: tap(
+                expand == null
+                    ? clearSearch
+                    : () {
+                        PrismFeedback.selectionClick();
+                        onExpand();
+                      },
+                Container(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        expand == null
+                            ? Icons.close_rounded
+                            : Icons.search_rounded,
+                        color: blue,
+                        size: 17,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: txt(
+                          expand ?? '清空关键词',
+                          13,
+                          color: blue,
+                          weight: 6,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
         ],
       ),
@@ -1921,14 +1980,6 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget _tabContent(int tabIdx, double top) {
-    if (!ready && error.isEmpty) {
-      return Center(
-        child: Semantics(
-          liveRegion: true,
-          child: txt('正在读取日程…', 14, color: muted),
-        ),
-      );
-    }
     final ref = now;
     if (tabIdx != 2) _index(ref);
     final pendingInboxCount = _pending, allInbox = _inbox;
@@ -2320,6 +2371,51 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (!ready) {
+      return DefaultTextStyle(
+        style: TextStyle(color: ink, fontSize: 16),
+        child: ColoredBox(
+          color: base,
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      symbolPlate(
+                        _initialReadFailed
+                            ? Icons.warning_amber_rounded
+                            : Icons.today_rounded,
+                        _initialReadFailed ? amber : blue,
+                        size: 52,
+                      ),
+                      const SizedBox(height: 14),
+                      txt(
+                        _initialReadFailed ? '暂时无法读取日程' : '正在读取日程…',
+                        16,
+                        weight: 6,
+                      ),
+                      if (_initialReadFailed) ...[
+                        const SizedBox(height: 8),
+                        txt('请检查设备可用空间后重试。', 14, color: muted),
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          width: 200,
+                          child: action('重新读取', reload, primary: true),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final top = MediaQuery.paddingOf(context).top;
     final barColor = page == 2 ? SurfaceLevel.page.colorOf(scheme) : base;
 
@@ -2373,13 +2469,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
                               refresh(() {
                                 selectedIds.clear();
                                 revealedId = null;
+                                _closeSearch();
                                 page = v;
-                                if (v == 2 && searchOpen) {
-                                  searchOpen = false;
-                                  searchQuery = '';
-                                  fields['search']!.clear();
-                                  searchFocus.unfocus();
-                                }
                               });
                             }
                           },

@@ -16,7 +16,7 @@ String publicTaskText(Task t) => [
   if (t.place != '未指定地点') t.place,
 ].join('\n');
 
-const currentRelease = '1.0.0-RC1';
+const currentRelease = '1.0.0-RC2';
 final _versionPattern = RegExp(
   r'^[vV]?(\d{1,5})\.(\d{1,5})\.(\d{1,5})(?:-(RC|R)([1-9]\d{0,4}))?$',
 );

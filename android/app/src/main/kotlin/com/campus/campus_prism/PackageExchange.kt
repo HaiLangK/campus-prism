@@ -107,7 +107,7 @@ class PackageExchange(private val host: Activity) {
             var staging: File? = null
             try {
                 dir.mkdirs()
-                val file = if(source==null) File(dir,"CampusPrism-1.0.0-RC1.apk")
+                val file = if(source==null) File(dir,"CampusPrism-1.0.0-RC2.apk")
                     else File.createTempFile("update-", ".apk",dir)
                 staging = file
                 if(source==null) {

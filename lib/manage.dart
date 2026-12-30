@@ -616,6 +616,7 @@ extension Management on _Home {
         : now;
     refresh(() {
       todoView = 0;
+      _closeSearch();
       day = difference(jumpDt, now);
       hide = false;
       _bindFeedback(nextNotice: '已加入 ${chosen.length} 项待办');

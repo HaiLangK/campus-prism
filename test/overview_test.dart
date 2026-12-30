@@ -189,7 +189,7 @@ void main() {
     });
   });
 
-  testWidgets('首页问候、三项概览计数联动切换与 1.0.0-RC1 版本标识', (t) async {
+  testWidgets('首页问候、三项概览计数联动切换与 1.0.0-RC2 版本标识', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(390, 844);
     addTearDown(() {
@@ -320,11 +320,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('今日提交实验报告'), findsOneWidget);
 
-    // 切到设置页验证可见版本更新为 1.0.0-RC1
+    // 切到设置页验证可见版本更新为 1.0.0-RC2
     t.widget<NavigationDock>(find.byType(NavigationDock)).onSelected(2);
     await t.pumpAndSettle();
-    expect(find.text('Prism 1.0.0-RC1'), findsNothing);
-    expect(find.text('数据与附图仅存本机 · 校园待办 Prism 1.0.0-RC1'), findsOneWidget);
+    expect(find.text('Prism 1.0.0-RC2'), findsNothing);
+    expect(find.text('数据与附图仅存本机 · 校园待办 Prism 1.0.0-RC2'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

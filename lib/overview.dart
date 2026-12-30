@@ -610,7 +610,8 @@ class _ExpandableCalendar extends StatefulWidget {
 class _ExpandableCalendarState extends State<_ExpandableCalendar> {
   // The parent tab stores vertical pixels in PageStorage. Never restore those
   // as week/month indices. The selected date determines each initial page.
-  static const int _centerPage = 1000;
+  // Allow the full picker history, including weeks earlier than 2007.
+  static const int _centerPage = 10000;
   bool _expanded = false;
   PageController? _weekController;
   PageController? _monthController;
@@ -744,6 +745,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
   }
 
   void _onWeekPageChanged(int page) {
+    if (_expanded) return;
     if (_weekProgrammaticTarget != null) {
       if (page == _weekProgrammaticTarget) {
         _weekProgrammaticTarget = null;
@@ -751,12 +753,13 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
       return;
     }
     if (page == _currentWeekPage) return;
-    final deltaWeeks = page - _currentWeekPage;
     _currentWeekPage = page;
-    widget.onSelectDay(widget.selectedDay + deltaWeeks * 7);
+    final monday = weekStartDayOffset(page - _centerPage, widget.refDate);
+    widget.onSelectDay(monday + _selectedDate.weekday - 1);
   }
 
   void _onMonthPageChanged(int page) {
+    if (!_expanded) return;
     if (_monthProgrammaticTarget != null) {
       if (page == _monthProgrammaticTarget) {
         _monthProgrammaticTarget = null;
@@ -769,6 +772,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
 
   void _stepPrev() {
     if (_expanded) {
+      PrismFeedback.selectionClick();
       final next = _currentMonthPage - 1;
       setState(() => _animateMonthTo(next));
     } else {
@@ -778,6 +782,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
 
   void _stepNext() {
     if (_expanded) {
+      PrismFeedback.selectionClick();
       final next = _currentMonthPage + 1;
       setState(() => _animateMonthTo(next));
     } else {
@@ -786,6 +791,7 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
   }
 
   void _handleJumpToday() {
+    PrismFeedback.selectionClick();
     if (_expanded && _viewedMonthIndex != 0) {
       setState(() => _animateMonthTo(_centerPage));
     }
@@ -1021,8 +1027,6 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
         : _selectedDate;
     final headerDateLabel = viewedMonthDate.year == widget.refDate.year
         ? '${viewedMonthDate.month}月'
-        : widget.compact
-        ? '${viewedMonthDate.year % 100}年${viewedMonthDate.month}月'
         : '${viewedMonthDate.year}年${viewedMonthDate.month}月';
     final awayFromToday =
         widget.selectedDay != 0 || (_expanded && _viewedMonthIndex != 0);
@@ -1032,175 +1036,153 @@ class _ExpandableCalendarState extends State<_ExpandableCalendar> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        headerDateLabel,
-                        key: const ValueKey('calendar_month_label'),
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: widget.ink,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Semantics(
-                    label: _expanded ? '上一月' : '上一周',
-                    button: true,
-                    child: GestureDetector(
-                      key: const ValueKey('week_prev_btn'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _stepPrev,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 4,
-                          horizontal: widget.compact ? 1 : 2,
-                        ),
-                        child: Icon(
-                          Icons.chevron_left,
-                          color: widget.blue,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Semantics(
-                    label: awayFromToday ? '回到今天' : '今天',
-                    button: true,
-                    child: GestureDetector(
-                      key: const ValueKey('jump_today_btn'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _handleJumpToday,
-                      child: AnimatedContainer(
-                        duration: motionTime(context, 180),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: awayFromToday
-                              ? (widget.compact ? 6 : 8)
-                              : 4,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: awayFromToday
-                              ? widget.blue.withValues(
-                                  alpha: widget.dark ? .18 : .11,
-                                )
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (awayFromToday && !widget.compact) ...[
-                              Icon(
-                                Icons.today_rounded,
-                                size: 13,
-                                color: widget.blue,
-                              ),
-                              const SizedBox(width: 3),
-                            ],
-                            Text(
-                              awayFromToday ? '回今天' : '今天',
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: widget.blue,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                height: 1.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Semantics(
-                    label: _expanded ? '下一月' : '下一周',
-                    button: true,
-                    child: GestureDetector(
-                      key: const ValueKey('week_next_btn'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _stepNext,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 4,
-                          horizontal: widget.compact ? 1 : 2,
-                        ),
-                        child: Icon(
-                          Icons.chevron_right,
-                          color: widget.blue,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Semantics(
-                    label: _expanded ? '收起月历' : '展开月历',
-                    button: true,
-                    child: GestureDetector(
-                      key: const ValueKey('calendar_expand_btn'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _setExpanded(!_expanded),
-                      child: Container(
-                        margin: const EdgeInsets.only(left: 2),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: widget.compact ? 4 : 6,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _expanded
-                              ? widget.blue.withValues(
-                                  alpha: widget.dark ? .20 : .12,
-                                )
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: AnimatedRotation(
-                          turns: _expanded ? .5 : 0,
-                          duration: motionTime(context, 210),
-                          curve: Curves.easeOutCubic,
-                          child: Icon(
-                            Icons.expand_more_rounded,
-                            size: 18,
-                            color: widget.blue,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 4),
-            GestureDetector(
-              key: const ValueKey('toggle_hide_completed'),
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onToggleHide,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 3),
-                child: Text(
-                  widget.hideCompleted ? '显示已完成' : '隐藏已完成',
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: widget.blue,
-                    fontSize: widget.compact ? 12 : 12.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                  ),
+        LayoutBuilder(
+          builder: (context, box) {
+            final tight = box.maxWidth < 338 || scale > 1.12;
+            final side = box.maxWidth < 310 ? 40.0 : 44.0;
+            Widget control(
+              String key,
+              String label,
+              VoidCallback onTap,
+              Widget icon, {
+              double? width,
+            }) => Semantics(
+              button: true,
+              label: label,
+              excludeSemantics: true,
+              onTap: onTap,
+              child: GestureDetector(
+                key: ValueKey(key),
+                behavior: HitTestBehavior.opaque,
+                onTap: onTap,
+                child: SizedBox(
+                  width: width ?? side,
+                  height: 44,
+                  child: Center(child: icon),
                 ),
               ),
-            ),
-          ],
+            );
+            final toggleLabel = widget.hideCompleted ? '显示已完成' : '隐藏已完成';
+            return Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      headerDateLabel,
+                      key: const ValueKey('calendar_month_label'),
+                      style: TextStyle(
+                        color: widget.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                control(
+                  'week_prev_btn',
+                  _expanded ? '上一月' : '上一周',
+                  _stepPrev,
+                  Icon(Icons.chevron_left, color: widget.blue, size: 22),
+                ),
+                control(
+                  'jump_today_btn',
+                  awayFromToday ? '回到今天' : '今天',
+                  _handleJumpToday,
+                  AnimatedContainer(
+                    duration: motionTime(context, 180),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: awayFromToday
+                          ? widget.blue.withValues(alpha: .12)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        awayFromToday ? '回今天' : '今天',
+                        style: TextStyle(
+                          color: widget.blue,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  width: 58,
+                ),
+                control(
+                  'week_next_btn',
+                  _expanded ? '下一月' : '下一周',
+                  _stepNext,
+                  Icon(Icons.chevron_right, color: widget.blue, size: 22),
+                ),
+                control(
+                  'calendar_expand_btn',
+                  _expanded ? '收起月历' : '展开月历',
+                  () => _setExpanded(!_expanded),
+                  AnimatedContainer(
+                    duration: motionTime(context, 180),
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: widget.blue.withValues(
+                        alpha: _expanded ? .16 : .075,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: AnimatedRotation(
+                      turns: _expanded ? .5 : 0,
+                      duration: motionTime(context, 210),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        size: 20,
+                        color: widget.blue,
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 16,
+                  color: widget.muted.withValues(alpha: .22),
+                ),
+                control(
+                  'toggle_hide_completed',
+                  toggleLabel,
+                  () {
+                    PrismFeedback.selectionClick();
+                    widget.onToggleHide();
+                  },
+                  tight
+                      ? Icon(
+                          widget.hideCompleted
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 19,
+                          color: widget.blue,
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            toggleLabel,
+                            style: TextStyle(
+                              color: widget.blue,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                  width: tight ? side : 76,
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 5),
         Listener(
@@ -1885,6 +1867,17 @@ extension HomeOverview on _Home {
         : null;
 
     return [
+      if (searchQuery.isNotEmpty)
+        searchSummary(
+          contextLabel,
+          total,
+          todoView != 3 ? '搜索全部待办' : null,
+          () => refresh(() {
+            todoView = 3;
+            hide = false;
+            revealedId = null;
+          }),
+        ),
       Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -2137,17 +2130,6 @@ extension HomeOverview on _Home {
         ),
       ],
       const SizedBox(height: 4),
-      if (searchQuery.isNotEmpty)
-        searchSummary(
-          contextLabel,
-          total,
-          todoView != 3 ? '搜索全部待办' : null,
-          () => refresh(() {
-            todoView = 3;
-            hide = false;
-            revealedId = null;
-          }),
-        ),
       if (entries.isEmpty && carry.isEmpty && ready)
         tile(
           Column(
