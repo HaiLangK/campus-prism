@@ -488,6 +488,10 @@ internal object Store {
             ?: if (prefs.getBoolean("dark", false)) "dark" else "system"
         val state = JSONObject()
             .put("terms", StudyStore.read(db(c)))
+            .put("courseLead",prefs.getInt(CourseSchedule.LEAD,-1))
+            .put("courseDue",prefs.getLong(CourseSchedule.DUE,0L))
+            .put("courseMode",prefs.getString("courseMode","off"))
+            .put("courseAllowed",ReminderHealth.allowed(c))
             .put("target", prefs.getString("target", ""))
             .put("auto", prefs.getBoolean("auto", false))
             .put("connected", connected)
@@ -985,7 +989,7 @@ class MainActivity : FlutterActivity() {
 
     private fun captureOpenTaskIntent(intent: Intent?): Boolean {
         val widgetAction = intent?.getStringExtra("widgetAction")
-        if (widgetAction in listOf("home","add","settings") && intent?.hasExtra("openTaskId") != true) {
+        if (widgetAction in listOf("home","add","settings","study") && intent?.hasExtra("openTaskId") != true) {
             Store.pendingWidgetAction.set(widgetAction)
             intent?.removeExtra("widgetAction")
             return true
@@ -1012,12 +1016,12 @@ class MainActivity : FlutterActivity() {
                 reply.success(JSONObject().put("requested",requested).toString())
                 return@setMethodCallHandler
             }
-            if (call.method == "pickWall" || call.method == "pickWidgetPhoto") {
+            if (call.method in setOf("pickWall","pickWidgetPhoto","pickSchedule")) {
                 if(wallReply!=null){reply.error("busy","请完成上一次选择",null);return@setMethodCallHandler}
                 wallReply=reply
                 try {startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     type="image/*";addCategory(Intent.CATEGORY_OPENABLE)
-                },if(call.method=="pickWall") 3040 else 3041)}catch(_:Exception){wallReply=null;reply.error("wall","无法打开图片选择器",null)}
+                },when(call.method) { "pickWall" -> 3040; "pickSchedule" -> 3042; else -> 3041 })}catch(_:Exception){wallReply=null;reply.error("wall","无法打开图片选择器",null)}
                 return@setMethodCallHandler
             }
             if (call.method == "access") {
@@ -1211,8 +1215,17 @@ class MainActivity : FlutterActivity() {
                             Timeline.arrange(c, JSONObject(arg))
                             Store.state(c)
                         }
+                        "courseLead" -> {
+                            val lead = arg.toInt()
+                            require(lead in listOf(-1,0,5,10,15,30,60))
+                            Store.prefs(c).edit().putInt(CourseSchedule.LEAD,lead).apply()
+                            CourseSchedule.sync(c)
+                            Store.stateJson(c,false).toString()
+                        }
                         "study" -> {
                             StudyStore.write(Store.db(c), JSONObject(arg).getJSONArray("terms"))
+                            CourseSchedule.sync(c)
+                            PrismWidgets.refresh(c)
                             Store.stateJson(c, false).toString()
                         }
                         "savePreview" -> { Store.savePreview(c, JSONObject(arg)); Store.state(c) }
@@ -1338,13 +1351,20 @@ class MainActivity : FlutterActivity() {
             exchange.picked(if(resultCode==Activity.RESULT_OK) data?.data else null)
             return
         }
-        if(requestCode==3040 || requestCode==3041) {
+        if(requestCode in 3040..3042) {
             val reply=wallReply ?: return
             wallReply=null
             val uri=data?.data
             val app=applicationContext
             Store.worker.execute {
                 try {
+                    if(requestCode==3042) {
+                        val image = if(resultCode==Activity.RESULT_OK && uri!=null)
+                            Personal.scheduleImage(app,uri) else ""
+                        val result = JSONObject().put("image",image).toString()
+                        Store.main.post { reply.success(result) }
+                        return@execute
+                    }
                     if(requestCode==3041) {
                         val picked=resultCode==Activity.RESULT_OK && uri!=null
                         if(picked) {
@@ -1357,7 +1377,7 @@ class MainActivity : FlutterActivity() {
                     val path=if(resultCode==Activity.RESULT_OK && uri!=null) Personal.stageBackground(app,uri) else ""
                     val state=JSONObject().put("path",path).toString()
                     Store.main.post { reply.success(state) }
-                } catch(_:Exception) {Store.main.post{reply.error("wall","无法读取图片，已保留原背景",null)}}
+                } catch(_:Exception) {Store.main.post{reply.error("image","无法读取图片，请换用较小的截图",null)}}
             }
             return
         }

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_clip_mask"
+    android:clipToOutline="true"
+    android:contentDescription="@string/widget_open_app_desc">
+
+    <ImageView
+        android:id="@+id/widget_bg_surface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <ImageView
+        android:id="@+id/widget_bg_photo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/widget_bg_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/widget_bg_border"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_rim_glass_light" />
+
+    <LinearLayout android:id="@+id/widget_root_content" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:paddingHorizontal="14dp" android:paddingVertical="9dp"
+        android:orientation="vertical" android:gravity="center_vertical">
+        <TextView android:id="@+id/study_header" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/study_label" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:textSize="14sp" />
+        <TextView android:id="@+id/study_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="5dp" android:text="@string/study_desc" android:textStyle="bold" android:maxLines="1"
+            android:ellipsize="end" android:textSize="16sp" />
+        <TextView android:id="@+id/study_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="3dp" android:maxLines="2" android:ellipsize="end" android:textSize="13sp" />
+    </LinearLayout>
+</FrameLayout>

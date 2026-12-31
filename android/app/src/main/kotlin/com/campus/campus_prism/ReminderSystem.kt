@@ -119,6 +119,7 @@ internal object ReminderScheduler {
     fun syncAll(context: Context, restoreOnly: Boolean = false): List<JSONObject> {
         val app = context.applicationContext
         ensureChannel(app)
+        CourseSchedule.sync(app)
         val config = currentConfig(app)
         val items = Store.loadAllItems(app)
         val fired = Store.loadFiredReminderKeys(app)

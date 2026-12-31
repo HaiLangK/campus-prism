@@ -1024,6 +1024,8 @@ extension WidgetsSettingsPage on _Home {
     final currentOpacity = effectiveWidgetOpacity;
     return [
       txt('外观设置将同步应用到桌面上的全部校园待办小组件实例。', 13, color: muted),
+      const SizedBox(height: 10),
+      action('添加「今日课表」到桌面', pinStudyWidget, enabled: !busy),
       const SizedBox(height: 12),
       SegmentedControl<String>(
         key: const ValueKey('widget_size_selector'),

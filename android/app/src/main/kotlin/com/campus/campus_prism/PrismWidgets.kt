@@ -47,9 +47,10 @@ object PrismWidgets {
     private const val REQ_COMPLETE_BASE = 0x50000000
     private const val REQ_MIDNIGHT_ALARM = 0x60000001
 
-    private val VALID_WIDGET_ACTIONS = setOf(ACTION_ADD, ACTION_HOME, ACTION_SETTINGS)
+    private val VALID_WIDGET_ACTIONS = setOf(ACTION_ADD, ACTION_HOME, ACTION_SETTINGS, "study")
 
     private val PROVIDERS: List<Pair<String, Class<out AppWidgetProvider>>> = listOf(
+        "study" to PrismStudy::class.java,
         KIND_SMALL to PrismSmall::class.java,
         KIND_WIDE to PrismWide::class.java,
         KIND_LARGE to PrismLarge::class.java
@@ -157,6 +158,7 @@ object PrismWidgets {
 
     internal fun providerClassForKind(kind: String): Class<out AppWidgetProvider>? =
         when (kind.trim().lowercase()) {
+            "study" -> PrismStudy::class.java
             KIND_SMALL -> PrismSmall::class.java
             KIND_WIDE -> PrismWide::class.java
             KIND_LARGE -> PrismLarge::class.java
@@ -318,6 +320,12 @@ object PrismWidgets {
         // Only request a non-wakeup update when an overdue indicator or the date can change.
         val now = System.currentTimeMillis()
         var triggerAt = nextMidnightTriggerAt(now)
+        CourseSchedule.selected(app)?.let { term ->
+            for (lesson in CourseSchedule.lessons(term,java.time.LocalDate.now())) {
+                for (time in listOf(lesson.start,lesson.end))
+                    if (time > now) triggerAt = minOf(triggerAt,time+1000L)
+            }
+        }
         for (item in items) {
             if (!item.optBoolean("active") || item.optBoolean("done") ||
                 item.optBoolean("cancelled") || !item.optBoolean("timed")) continue
@@ -539,6 +547,8 @@ abstract class PrismWidgetProvider(internal val kind: String) : AppWidgetProvide
         }
     }
 }
+
+class PrismStudy : PrismWidgetProvider("study")
 
 class PrismSmall : PrismWidgetProvider(PrismWidgets.KIND_SMALL)
 

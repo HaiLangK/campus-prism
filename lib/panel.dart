@@ -1016,6 +1016,8 @@ extension ActionsPanel on _Home {
             'import': '备份与恢复',
             'guide': '快速上手',
             'study': '课表与考试',
+            'scan': '截图导入课表',
+            'classAlerts': '上课提醒与桌面',
             'courses': '全部课程',
             'term': studyDraft['id'] == null ? '新建学期' : '编辑学期',
             'course': studyDraft['id'] == null ? '添加课程' : '编辑课程',
@@ -1166,6 +1168,8 @@ extension ActionsPanel on _Home {
 
   List<Widget> _secondaryBody(BuildContext ctx, String modal, Task? t) {
     if (modal == 'study') return studyPage();
+    if (modal == 'scan') return scanPage();
+    if (modal == 'classAlerts') return classAlerts();
     if (modal == 'courses') return [
       for (final c in terms.firstOrNull?['courses'] ?? [])
         courseRow(c, all: true),

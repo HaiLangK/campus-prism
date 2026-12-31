@@ -315,38 +315,57 @@ extension StudyPage on _Home {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              SegmentedControl<bool>(
+                segments: const [(false, '课程列表'), (true, '网格课表')],
+                value: gridView,
+                onChanged: (v) => refresh(() => gridView = v),
+              ),
+              if (gridView && rows.isNotEmpty) weekGrid(rows, monday),
               if (rows.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20),
                   child: txt('这一周没有安排课程', 14, color: muted),
                 ),
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i == 0 || rows[i]['weekday'] != rows[i - 1]['weekday'])
-                  Padding(
-                    padding: const EdgeInsets.only(top: 18),
-                    child: txt(
-                      '周${_weekdays[rows[i]['weekday'] - 1]}  ·  ${ymd(_shift(monday, rows[i]['weekday'] - 1)).substring(5)}',
-                      13,
-                      color: blue,
-                      weight: 7,
+              if (!gridView)
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i == 0 || rows[i]['weekday'] != rows[i - 1]['weekday'])
+                    Padding(
+                      padding: const EdgeInsets.only(top: 18),
+                      child: txt(
+                        '周${_weekdays[rows[i]['weekday'] - 1]}  ·  ${ymd(_shift(monday, rows[i]['weekday'] - 1)).substring(5)}',
+                        13,
+                        color: blue,
+                        weight: 7,
+                      ),
+                    ),
+                  courseRow(
+                    rows[i],
+                    conflict: rows.any(
+                      (other) =>
+                          other != rows[i] &&
+                          other['weekday'] == rows[i]['weekday'] &&
+                          (other['from'] as String).compareTo(rows[i]['to']) <
+                              0 &&
+                          (other['to'] as String).compareTo(rows[i]['from']) >
+                              0,
                     ),
                   ),
-                courseRow(
-                  rows[i],
-                  conflict: rows.any(
-                    (other) =>
-                        other != rows[i] &&
-                        other['weekday'] == rows[i]['weekday'] &&
-                        (other['from'] as String).compareTo(rows[i]['to']) <
-                            0 &&
-                        (other['to'] as String).compareTo(rows[i]['from']) > 0,
-                  ),
-                ),
-              ],
+                ],
               const SizedBox(height: 8),
               action('添加课程', () => editStudy(false), primary: true),
             ],
           ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: action('截图导入', openScan, enabled: !busy)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: action('提醒与桌面', () => pushSecondary('classAlerts')),
+            ),
+          ],
         ),
         if ((t['courses'] as List).isNotEmpty) ...[
           const SizedBox(height: 10),

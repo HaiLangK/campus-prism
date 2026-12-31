@@ -25,6 +25,7 @@ part 'data.dart';
 part 'manual_usage.dart';
 part 'timeline.dart';
 part 'study.dart';
+part 'study_tools.dart';
 part 'plans.dart';
 part 'crop.dart';
 part 'manage.dart';
@@ -43,8 +44,9 @@ part 'quick_entry.dart';
 void main() => runApp(const Preview());
 
 class Preview extends StatefulWidget {
-  const Preview({super.key, this.aiCaller});
+  const Preview({super.key, this.aiCaller, this.scheduleCaller});
   final AiCaller? aiCaller;
+  final ScheduleCaller? scheduleCaller;
   @override
   State<Preview> createState() => _Preview();
 }
@@ -104,6 +106,7 @@ class _Preview extends State<Preview> {
       textScaleCustom: textScaleCustom,
       textScalePct: textScalePct,
       aiCaller: widget.aiCaller,
+      scheduleCaller: widget.scheduleCaller,
       onAppearance:
           ({
             ThemeMode? themeMode,
@@ -183,6 +186,7 @@ class Home extends StatefulWidget {
     required this.textScalePct,
     required this.onAppearance,
     this.aiCaller,
+    this.scheduleCaller,
     super.key,
   });
   final ThemeMode themeMode;
@@ -196,6 +200,7 @@ class Home extends StatefulWidget {
   final int textScalePct;
   final AppearanceCallback onAppearance;
   final AiCaller? aiCaller;
+  final ScheduleCaller? scheduleCaller;
   @override
   State<Home> createState() => _Home();
 }
@@ -235,6 +240,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       undoLabel = '';
   List<Data> get terms => (config['terms'] as List? ?? []).whereType<Data>().toList();
   int studyWeek = 1;
+  bool gridView = false;
+  String scheduleImage = '';
+  List<Data> scanRows = [];
+  final scanSelected = <int>{};
+  String scanSummary = '';
+  int scanSession = 0;
   Data studyDraft = {};
   bool studyDelete = false;
   Data draft = {}, config = {};
@@ -281,7 +292,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   final fields = {
     for (final key in [
       'name',
-      'firstWeek', 'lastWeek', 'weeks',
+      'firstWeek', 'lastWeek', 'weeks', 'visionModel', 'periods',
       'endDate',
       'endTime',
       'date',
@@ -543,6 +554,12 @@ class _Home extends State<Home> with WidgetsBindingObserver {
 
   void handleWidgetAction(String action) {
     switch (action) {
+      case 'study':
+        popToRoot();
+        switchPage(0, animate: false);
+        refresh(() => day = 0);
+        openStudy();
+        break;
       case 'home':
         if (Navigator.of(context).canPop()) {
           popToRoot();
@@ -671,6 +688,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
           )
         : BaseNavigator.push<void>(context, secondaryPage(kind));
     routeFuture.then((_) {
+      if (kind == 'scan') clearScan();
       if (kind == 'release') stopDownload();
       if (kind == 'release' && updatePreview != null) {
         final token = updatePreview!['token'];

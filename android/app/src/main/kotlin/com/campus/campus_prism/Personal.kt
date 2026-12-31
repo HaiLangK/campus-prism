@@ -127,7 +127,9 @@ internal object Personal {
     fun stageBackground(c:Context, uri:Uri):String = storePhoto(c,uri,false)
     fun widgetBackground(c:Context, uri:Uri):String = storePhoto(c,uri,true)
 
-    private fun storePhoto(c:Context, uri:Uri, widget:Boolean):String {
+    fun scheduleImage(c:Context, uri:Uri) = storePhoto(c,uri,false,true)
+
+    private fun storePhoto(c:Context, uri:Uri, widget:Boolean, schedule:Boolean=false):String {
         val resolver=c.contentResolver
         fun stream()=requireNotNull(resolver.openInputStream(uri))
         val opts=BitmapFactory.Options().apply {inJustDecodeBounds=true}
@@ -140,6 +142,14 @@ internal object Personal {
         val rotation=runCatching {stream().use {when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION,1)) {6->90;3->180;8->270;else->0}}}.getOrDefault(0)
         val bmp=requireNotNull(stream().use {BitmapFactory.decodeStream(it,null,opts)})
         val image=if(rotation==0)bmp else Bitmap.createBitmap(bmp,0,0,bmp.width,bmp.height,Matrix().apply{postRotate(rotation.toFloat())},true)
+        if (schedule) {
+            try {
+                val out=java.io.ByteArrayOutputStream()
+                check(image.compress(Bitmap.CompressFormat.JPEG,92,out))
+                require(out.size() <= 4*1024*1024)
+                return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP)
+            } finally {image.recycle(); if(image!==bmp)bmp.recycle()}
+        }
         val prefix=if(widget) "widget" else "wall"
         val file=File(c.filesDir,"$prefix-${UUID.randomUUID()}.jpg")
         try {

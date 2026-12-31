@@ -5,6 +5,57 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('截图导入只接受有效周次、时间与课程字段，并去重', () {
+    final row = <String, dynamic>{
+      'name': '线性代数',
+      'place': '二楼',
+      'weekday': 1,
+      'from': '08:00',
+      'to': '09:35',
+      'first': 1,
+      'last': 18,
+      'parity': 0,
+      'token': 'drop',
+    };
+    final term = <String, dynamic>{
+      'weeks': 18,
+      'courses': [
+        {...row, 'weekday': 2},
+      ],
+    };
+    final parsed = parseScan(
+      jsonEncode({
+        'courses': [
+          row,
+          row,
+          {...row, 'weekday': 2},
+          {...row, 'from': '8点'},
+          {...row, 'last': 19},
+          {...row, 'parity': 2, 'first': 3, 'last': 3},
+          {...row, 'weekday': 0},
+          null,
+        ],
+      }),
+      term,
+    );
+    expect(parsed.invalid, 5);
+    expect(parsed.duplicate, 2);
+    expect(parsed.rows.single.containsKey('token'), false);
+    expect(parsed.rows.single['name'], '线性代数');
+    expect(() => parseScan('无数据', term), throwsFormatException);
+    expect(() => parseScan('{"courses":true}', term), throwsFormatException);
+  });
+  test('图片请求仅包含用户选择的单张图、节次说明和学期周数', () {
+    final body = scanRequest('YWJj', 'vision', 19, '第一节08:00');
+    expect(body['model'], 'vision');
+    expect(
+      body['messages'][1]['content'][1]['image_url']['url'],
+      'data:image/jpeg;base64,YWJj',
+    );
+    expect(jsonEncode(body), contains('第一节08:00'));
+    expect(jsonEncode(body), contains('19周'));
+    expect(() => endpointUri('http://example.org'), throwsFormatException);
+  });
   test('教学周跨年、开学前、首尾周、单双周和周内排序', () {
     Data lesson(int d, int p, String at) => {
       'weekday': d,
@@ -65,6 +116,86 @@ void main() {
       '还有 1 天',
     ]);
   });
+  testWidgets('截图先本地预览，确认后请求个人模型，勾选后才保存', (t) async {
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => m.setMockMethodCallHandler(bridge, null));
+    final state = <String, dynamic>{
+      'items': [],
+      'terms': [
+        {
+          'id': 't',
+          'start': '2026-12-28',
+          'weeks': 18,
+          'name': '春季',
+          'courses': [],
+        },
+      ],
+      'quality': 0,
+      'shared': false,
+      'endpoint': 'https://example.org/v1',
+      'apiKey': 'synthetic',
+      'model': 'vision',
+    };
+    var requests = 0, reserves = 0;
+    m.setMockMethodCallHandler(bridge, (call) async {
+      if (call.method == 'pickSchedule')
+        return jsonEncode({
+          'image': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAsTAAALEwEAmpwYAAAADUlEQVQImWNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==',
+        });
+      if (call.method == 'reserveManual') {
+        reserves++;
+        return '{"allowed":true}';
+      }
+      if (call.method == 'study')
+        state['terms'] = jsonDecode(call.arguments as String)['terms'];
+      return jsonEncode(state);
+    });
+    await t.pumpWidget(
+      Preview(
+        scheduleCaller: (url, key, body) async {
+          requests++;
+          expect(url.toString(), 'https://example.org/v1/chat/completions');
+          expect(key, 'synthetic');
+          expect(body['model'], 'vision');
+          return jsonEncode({
+            'courses': [
+              for (final n in ['物理', '数学'])
+                {
+                  'name': n,
+                  'weekday': 1,
+                  'first': 1,
+                  'last': 16,
+                  'parity': 0,
+                  'from': '08:00',
+                  'to': '09:00',
+                },
+            ],
+          });
+        },
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(Finder f) async {
+      await t.ensureVisible(f.last);
+      await t.pumpAndSettle();
+      await t.tap(f.last);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.text('课表'));
+    await tap(find.text('截图导入'));
+    await tap(find.text('选择课表截图'));
+    expect(requests, 0);
+    expect(reserves, 0);
+    await tap(find.text('确认发送并识别'));
+    expect(requests, 1);
+    expect(reserves, 1);
+    expect(state['terms'][0]['courses'], isEmpty);
+    await tap(find.textContaining('物理'));
+    await tap(find.text('导入选中课程（1）'));
+    expect(state['terms'][0]['courses'].single['name'], '数学');
+    expect(t.takeException(), isNull);
+  });
   testWidgets('窄屏学期和课程增删、切周和添加考试入口', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(330, 720);
@@ -83,6 +214,8 @@ void main() {
       'guideSeen': true,
     };
     m.setMockMethodCallHandler(bridge, (call) async {
+      if (call.method == 'courseLead')
+        state['courseLead'] = int.parse(call.arguments);
       if (call.method == 'study')
         state['terms'] = jsonDecode(call.arguments as String)['terms'];
       return jsonEncode(state);
@@ -108,6 +241,19 @@ void main() {
     await tap('单周');
     await tap('保存课程');
     expect(find.text('理论力学'), findsOneWidget);
+    await tap('网格课表');
+    expect(find.text('左右滑动查看全周 · 点课程编辑'), findsOneWidget);
+    expect(find.text('理论力学'), findsOneWidget);
+    await tap('课程列表');
+    await tap('提醒与桌面');
+    await tap('提前 15 分钟');
+    expect(state['courseLead'], 15);
+    await t.tap(find.byKey(const ValueKey('secondary_back')).last);
+    await t.pumpAndSettle();
+    await tap('截图导入');
+    expect(find.text('需要支持图片的个人模型'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('secondary_back')).last);
+    await t.pumpAndSettle();
     await tap('下周');
     expect(find.text('理论力学'), findsNothing);
     await tap('全部课程（1）');

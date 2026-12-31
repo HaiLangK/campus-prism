@@ -262,6 +262,7 @@ object PrismRender {
         val nowMillis = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        if (kind == "study") return renderStudy(c,id,cfg,resolveSize(c,"wide",options),today,nowMillis)
         val active = prepareItems(items, nowMillis, today, zone)
 
         return when (normalizedKind) {
@@ -682,6 +683,41 @@ object PrismRender {
     // =========================================================================
     // Wide Widget (4x2 近期待办)
     // =========================================================================
+
+    private fun renderStudy(c: Context, id: Int, cfg: WidgetConfig, size: SizeSpec,
+                            today: LocalDate, now: Long): RemoteViews {
+        val rv = RemoteViews(c.packageName,R.layout.widget_study)
+        val colors = buildPalette(cfg,applySurface(rv,cfg,size))
+        val term = CourseSchedule.selected(c)
+        val todayRows = term?.let { CourseSchedule.lessons(it,today) }.orEmpty()
+        val remaining = todayRows.filter { it.end > now }
+        val next = remaining.firstOrNull()
+        val week = term?.let { CourseSchedule.week(it,today) }
+        val heading = when {
+            term == null -> "今日课表"
+            week == null || week !in 1..term.getInt("weeks") -> "今日课表 · 学期外"
+            else -> "第 $week 周  ·  周${WEEK_CHARS[today.dayOfWeek.value-1]}  ·  还剩 ${remaining.size} 节"
+        }
+        val title = when {
+            term == null -> "点此新建学期"
+            next == null -> if (todayRows.isEmpty()) "今天没有课" else "今天的课程已结束"
+            next.start <= now -> "上课中 · ${next.name}"
+            else -> "下一节 · ${next.name}"
+        }
+        val detail = if (next == null) "打开完整课表  ›" else buildString {
+            append("${next.from}–${next.to}  ${next.place}")
+            remaining.getOrNull(1)?.let { append("\n${it.from}  ${it.name}  ${it.place}") }
+        }
+        rv.setTextViewText(R.id.study_header,heading)
+        rv.setTextViewText(R.id.study_next,title)
+        rv.setTextViewText(R.id.study_detail,detail)
+        rv.setTextColor(R.id.study_header,colors.accentText)
+        rv.setTextColor(R.id.study_next,colors.ink)
+        rv.setTextColor(R.id.study_detail,colors.secondary)
+        rv.setInt(R.id.study_detail,"setMaxLines",if(size.effH < 119) 1 else 2)
+        rv.setOnClickPendingIntent(android.R.id.background,PrismWidgets.launch(c,id,"study"))
+        return rv
+    }
 
     private fun renderWide(
         c: Context,

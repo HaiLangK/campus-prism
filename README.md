@@ -1,8 +1,8 @@
-# 校园待办 Prism 1.1.0
+# 校园待办 Prism 1.1.1
 
 把课程活动、作业期限和群通知整理成待办。支持 Android 8.0 及以上，本地新建、通知提炼和提醒均可离线使用。
 
-**[下载 1.1.0 分享版 APK（64.7 MiB）](https://github.com/HaiLangK/campus-prism/releases/download/v1.1.0/CampusPrism-1.1.0-share.apk)** · [本版更新说明](RELEASE-1.1.0.md) · [最新正式版](https://github.com/HaiLangK/campus-prism/releases/latest)
+**[下载 1.1.1 分享版 APK（65.1 MiB）](https://github.com/HaiLangK/campus-prism/releases/download/v1.1.1/CampusPrism-1.1.1-share.apk)** · [本版更新说明](RELEASE-1.1.1.md) · [最新正式版](https://github.com/HaiLangK/campus-prism/releases/latest)
 
 ## 快速上手
 
@@ -14,7 +14,11 @@
 
 点首页右上角「课表」进入。新建学期时选择开学第一周的任一天，按周一开始计周。添加课程时填写上课日、起止时间、教学周范围和单双周。点课程可修改或删除，非本周课程从「全部课程」进入。
 
-选择学期后，首页会按日历选中的日期显示课程摘要。课程不计入待办进度，不触发待办提醒。考试倒计时汇总所有学期未完成且尚未结束的「课程考试」待办，沿用原来的提醒设置。
+选择学期后，首页会按日历选中的日期显示课程摘要。课程不计入待办进度，上课提醒需单独开启。考试倒计时汇总所有学期未完成且尚未结束的「课程考试」待办，沿用原来的提醒设置。
+
+- 在「课程列表」与「网格课表」间切换，网格按上课时间和星期排列，左右滑动查看全周。
+- 「截图导入」需要支持图片输入的个人 Chat Completions 接口和密钥。选择截图后在本机预览，确认发送才会上传压缩图片和节次说明。建议先裁掉个人信息。只有节次时需提供作息时间，导入前请核对周次、地点和时间。
+- 「提醒与桌面」可以为当前选中的学期开启上课提醒，或添加「今日课表」桌面组件。提醒受全局提醒开关、系统通知权限及闹钟策略影响。切换学期将同时切换提醒和桌面展示。
 
 ## 安装与升级
 
@@ -94,7 +98,12 @@
 
 ## Windows 构建
 
-Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.1.0`（`versionCode=32`）。
+Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.1.1`（`versionCode=33`）。
+
+## 1.1.1 验证记录
+
+- Flutter 162 项测试通过，含模拟视觉请求、预览确认、选择性导入、去重与网格切换。静态分析仍有四条已有 Material 导入弃用提示。
+- Android 模拟器从 1.1.0 升级，检查教学周、提醒调度与取消、模拟到点投递、图片编码、小组件渲染、桌面添加及点击返回。未连接在线视觉服务，未验证真机后台准点率。
 
 ## 1.1.0 验证记录
 
