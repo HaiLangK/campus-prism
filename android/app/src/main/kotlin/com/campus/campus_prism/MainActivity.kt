@@ -35,6 +35,10 @@ internal object Store {
 
     fun db(c: Context): SQLiteDatabase {
         if (helper == null) helper = object : SQLiteOpenHelper(c.applicationContext, "campus.db", null, 2) {
+            override fun onOpen(db: SQLiteDatabase) {
+                super.onOpen(db)
+                db.execSQL("CREATE TABLE IF NOT EXISTS study(id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
+            }
             override fun onCreate(db: SQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, data TEXT NOT NULL)")
                 createReliabilityTables(db)
@@ -483,6 +487,7 @@ internal object Store {
         val themeMode = prefs.getString("themeMode", null)
             ?: if (prefs.getBoolean("dark", false)) "dark" else "system"
         val state = JSONObject()
+            .put("terms", StudyStore.read(db(c)))
             .put("target", prefs.getString("target", ""))
             .put("auto", prefs.getBoolean("auto", false))
             .put("connected", connected)
@@ -1205,6 +1210,10 @@ class MainActivity : FlutterActivity() {
                         "arrange" -> {
                             Timeline.arrange(c, JSONObject(arg))
                             Store.state(c)
+                        }
+                        "study" -> {
+                            StudyStore.write(Store.db(c), JSONObject(arg).getJSONArray("terms"))
+                            Store.stateJson(c, false).toString()
                         }
                         "savePreview" -> { Store.savePreview(c, JSONObject(arg)); Store.state(c) }
                         "save" -> {

@@ -402,7 +402,7 @@ extension TrashBackupPanel on _Home {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  txt('包含：待办事项、通知收件箱与任务元数据', 12, color: ink),
+                  txt('包含：待办事项、通知收件箱、学期与课程表、任务元数据', 12, color: ink),
                   const SizedBox(height: 3),
                   txt('不包含：本地附图、应用设置和配置密钥、回收站内容', 12, color: muted),
                 ],
@@ -489,6 +489,8 @@ extension TrashBackupPanel on _Home {
                 14,
               ),
               const SizedBox(height: 4),
+              if (preview['termsAdded'] != null)
+                txt('其中新增 ${preview['termsAdded']} 个学期，含各自课表。同一学期按编号跳过。', 13, color: blue),
               txt('重复记录将自动跳过，不会覆盖本机现有待办与通知。', 12, color: muted),
               if (preview['samples'] is List &&
                   (preview['samples'] as List).isNotEmpty) ...[
@@ -596,7 +598,7 @@ extension TrashBackupPanel on _Home {
                 const SizedBox(height: 12),
                 txt(
                   '• 保存位置：由你选择，建议保存在本机\n'
-                  '• 导出内容：待办事项、通知收件箱及任务元数据\n'
+                  '• 导出内容：待办事项、通知收件箱、学期与课程表及任务元数据\n'
                   '• 不含内容：本地附图、应用设置和配置密钥、回收站记录',
                   13,
                   color: muted,

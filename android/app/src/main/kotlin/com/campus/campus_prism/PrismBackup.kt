@@ -32,7 +32,8 @@ internal object PrismBackup {
     private class InvalidItemException : Exception()
 
     private data class ParsedEnvelope(
-        val items: JSONArray
+        val items: JSONArray,
+        val terms: JSONArray
     )
 
     private data class BackupPlan(
@@ -90,6 +91,7 @@ internal object PrismBackup {
             .put("version", VERSION)
             .put("exportedAt", System.currentTimeMillis())
             .put("items", exported)
+            .put("terms", StudyStore.read(Store.db(c)))
             .toString()
         if (utf8ExceedsLimit(payload)) {
             throw IllegalArgumentException("备份数据超过 16MB 限制")
@@ -114,7 +116,7 @@ internal object PrismBackup {
         val envelope = parseEnvelope(raw)
         val existingIds = loadExistingIds(Store.db(c))
         val trashIds = TrashStore.ids(c)
-        return buildPlan(envelope, existingIds, trashIds).toPreviewJson()
+        return StudyStore.merge(Store.db(c), envelope.terms, buildPlan(envelope, existingIds, trashIds).toPreviewJson(), false)
     }
 
     fun commit(c: Context, raw: String): String {
@@ -132,7 +134,7 @@ internal object PrismBackup {
                     arrayOf(record.getString("id"), record.toString())
                 )
             }
-            report = plan.toPreviewJson()
+            report = StudyStore.merge(database, envelope.terms, plan.toPreviewJson(), true)
             database.setTransactionSuccessful()
         } finally {
             database.endTransaction()
@@ -206,7 +208,7 @@ internal object PrismBackup {
         if (items.length() > MAX_ITEMS) {
             throw IllegalArgumentException("备份记录数超过 $MAX_ITEMS 条上限")
         }
-        return ParsedEnvelope(items = items)
+        return ParsedEnvelope(items, if (root.has("terms")) StudyStore.validate(root.getJSONArray("terms")) else JSONArray())
     }
 
     private fun loadExistingIds(db: SQLiteDatabase): Set<String> {

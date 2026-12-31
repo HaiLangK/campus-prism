@@ -747,7 +747,11 @@ void main() {
           const Offset(0, -180),
         );
         await t.pumpAndSettle();
-        await t.longPress(find.textContaining('大字号测试事项').first);
+        // The exam preview may repeat a task title above the actual timeline.
+        final taskTitle = find.textContaining(RegExp(r'^大字号测试事项 [0-9]+$')).first;
+        await t.ensureVisible(taskTitle);
+        await t.pumpAndSettle();
+        await t.longPress(taskTitle);
         await t.pumpAndSettle();
         expect(find.text('已选 1 项'), findsOneWidget);
         expect(t.takeException(), isNull);

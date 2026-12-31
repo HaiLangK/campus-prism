@@ -1,8 +1,8 @@
-# 校园待办 Prism 1.0.1
+# 校园待办 Prism 1.1.0
 
 把课程活动、作业期限和群通知整理成待办。支持 Android 8.0 及以上，本地新建、通知提炼和提醒均可离线使用。
 
-**[下载 1.0.1 分享版 APK（64.4 MiB）](https://github.com/HaiLangK/campus-prism/releases/download/v1.0.1/CampusPrism-1.0.1-share.apk)** · [本版更新说明](RELEASE-1.0.1.md) · [最新正式版](https://github.com/HaiLangK/campus-prism/releases/latest)
+**[下载 1.1.0 分享版 APK（64.7 MiB）](https://github.com/HaiLangK/campus-prism/releases/download/v1.1.0/CampusPrism-1.1.0-share.apk)** · [本版更新说明](RELEASE-1.1.0.md) · [最新正式版](https://github.com/HaiLangK/campus-prism/releases/latest)
 
 ## 快速上手
 
@@ -10,10 +10,16 @@
 2. 在「通知箱」粘贴一条群通知，核对识别出的日期、地点和任务。QQ / TIM 监听需要单独授权。在线 AI 是可选功能，启用时会把相应消息正文发送给所选服务商。
 3. 在「设置 → 待办提醒 → 提醒自检」查看下次提醒、系统通知和闹钟权限。可以发送一条 10 秒测试通知或重新安排待办。
 
+## 课表与考试
+
+点首页右上角「课表」进入。新建学期时选择开学第一周的任一天，按周一开始计周。添加课程时填写上课日、起止时间、教学周范围和单双周。点课程可修改或删除，非本周课程从「全部课程」进入。
+
+选择学期后，首页会按日历选中的日期显示课程摘要。课程不计入待办进度，不触发待办提醒。考试倒计时汇总所有学期未完成且尚未结束的「课程考试」待办，沿用原来的提醒设置。
+
 ## 安装与升级
 
-- 从 0.9.9、1.0.0-RC2 或 1.0.0 升级时，可在「设置 → 更新与分享 → 检查更新」下载分享版，也可手动下载上面的 APK 覆盖安装。安装前建议先在「设置 → 备份与恢复 → 导出备份 (.json)」保留一份副本。使用 1.0.0 升级后续版本时，也可在确认更新页面直接导出。
-- 导出的 JSON 是明文，含待办、通知收件箱和任务元数据。请妥善保管。附图、设置、密钥和回收站记录不在备份中。清除数据或卸载会删除本机应用数据，升级时请保留原应用。
+- 从 1.0.0 或 1.0.1 升级时，可在「设置 → 更新与分享 → 检查更新」下载分享版，也可手动下载上面的 APK 覆盖安装。安装前建议先在「设置 → 备份与恢复 → 导出备份 (.json)」保留一份副本。使用 1.0.0 升级后续版本时，也可在确认更新页面直接导出。
+- 导出的 JSON 是明文，含待办、通知收件箱、学期、课程表和任务元数据。请妥善保管。附图、设置、密钥和回收站记录不在备份中。清除数据或卸载会删除本机应用数据，升级时请保留原应用。
 - GitHub 仅提供分享版，不含内置共享 AI 凭据。分享版与自用版使用相同包名和签名，会互相覆盖。需要保留自用配置时，请使用原渠道的自用版。
 - 为让旧版本继续覆盖升级，本项目沿用原有的本地 Android 调试签名。自行构建的 APK 若使用其他签名，将无法直接覆盖这里发布的版本。
 
@@ -88,7 +94,13 @@
 
 ## Windows 构建
 
-Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.0.1`（`versionCode=31`）。
+Flutter 3.50.4、Dart 3.14.4、JDK 21（JBR 21）、Android SDK 35、Gradle 8.11.1、Python 3.11 和 Zig 0.14.1。设置 `ANDROID_HOME`、`JAVA_HOME`，将各工具加入 `PATH`，或指定 `ZIG` 指向 `zig.exe`。运行 `flutter precache --android` 和 `./preview.ps1`。Flutter AOT 通过 `pack` 工程使用 AGP 8.7.3、Kotlin 2.0.21 打包。`pack/stage/deps` 保留所用的 Android 依赖。输出 `pack/build/outputs/apk/release/CampusPreview-release.apk`。包名 `com.campus.campus_prism`，版本号 `1.1.0`（`versionCode=32`）。
+
+## 1.1.0 验证记录
+
+- Flutter 159 项测试通过，静态分析仍有四条既有 Material 导入弃用提示。
+- 使用模拟器从 1.0.1 覆盖升级，检查原考试待办、跨年单双周、录入课程、冷启动保留和时间冲突显示。
+- 使用离线合成数据验证旧备份预览、仅含课表的备份导入、重复学期跳过、无效周次拒绝和再次导出。未在真实手机上验证。
 
 ## 1.0.0 验证记录
 

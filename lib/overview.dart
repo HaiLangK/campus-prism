@@ -2042,6 +2042,7 @@ extension HomeOverview on _Home {
           green: green,
           base: base,
         ),
+        if (searchQuery.isEmpty && selectedIds.isEmpty) studyStrip(date(day)),
         if (day == 0 && _overdue > 0) ...[
           const SizedBox(height: 4),
           tap(

@@ -24,6 +24,7 @@ import 'zh.dart';
 part 'data.dart';
 part 'manual_usage.dart';
 part 'timeline.dart';
+part 'study.dart';
 part 'plans.dart';
 part 'crop.dart';
 part 'manage.dart';
@@ -232,6 +233,10 @@ class _Home extends State<Home> with WidgetsBindingObserver {
       importSourceLabel = '',
       searchQuery = '',
       undoLabel = '';
+  List<Data> get terms => (config['terms'] as List? ?? []).whereType<Data>().toList();
+  int studyWeek = 1;
+  Data studyDraft = {};
+  bool studyDelete = false;
   Data draft = {}, config = {};
   Data? importPreview, undoPrevious;
   List<BatchNoticeSource> pasteSources = const [];
@@ -249,7 +254,8 @@ class _Home extends State<Home> with WidgetsBindingObserver {
     _minuteTick = Timer(Duration(milliseconds: 60020 - ms % 60000), () {
       if (!mounted || !_foreground) return;
       if (page == 0 && _routeStack.isEmpty) setState(() {});
-      if (_topRouteKind == 'reminders' ||
+      if (_topRouteKind == 'study' ||
+          _topRouteKind == 'reminders' ||
           _topRouteKind == 'new' ||
           _topRouteKind == 'edit')
         uiRev.value++;
@@ -275,6 +281,7 @@ class _Home extends State<Home> with WidgetsBindingObserver {
   final fields = {
     for (final key in [
       'name',
+      'firstWeek', 'lastWeek', 'weeks',
       'endDate',
       'endTime',
       'date',
@@ -2043,6 +2050,24 @@ class _Home extends State<Home> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(width: 10),
+            if (tabIdx == 0) ...[
+              Semantics(
+                label: '课表与考试',
+                button: true,
+                child: ElasticPress(
+                  child: tap(
+                    openStudy,
+                    pane(
+                      SizedBox.square(
+                        dimension: 44,
+                        child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: txt('课表', 14, color: blue, weight: 7))),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             if (tabIdx != 2) ...[
               Semantics(
                 label: searchOpen && page == tabIdx ? '关闭搜索' : '搜索',

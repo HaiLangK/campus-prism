@@ -1015,6 +1015,10 @@ extension ActionsPanel on _Home {
             'ai': 'AI 提炼设置',
             'import': '备份与恢复',
             'guide': '快速上手',
+            'study': '课表与考试',
+            'courses': '全部课程',
+            'term': studyDraft['id'] == null ? '新建学期' : '编辑学期',
+            'course': studyDraft['id'] == null ? '添加课程' : '编辑课程',
             'release': '更新与分享',
             'trash': '回收站',
             'diag': '监听状态与故障排查',
@@ -1161,6 +1165,14 @@ extension ActionsPanel on _Home {
   );
 
   List<Widget> _secondaryBody(BuildContext ctx, String modal, Task? t) {
+    if (modal == 'study') return studyPage();
+    if (modal == 'courses') return [
+      for (final c in terms.firstOrNull?['courses'] ?? [])
+        courseRow(c, all: true),
+      const SizedBox(height: 12),
+      action('添加课程', () => editStudy(false)),
+    ];
+    if (modal == 'term' || modal == 'course') return studyEditor(modal == 'term');
     if (modal == 'guide') return guideBody();
     if (modal == 'release') return releaseBody();
     if (modal == 'theme') {
